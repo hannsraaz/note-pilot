@@ -1,132 +1,251 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0b1020">
+  <meta name="theme-color" content="#ffffff">
   <title>NotePilot</title>
   <meta name="description" content="Discover, upload, and organize premium college notes. Share your revision PDFs, study guides, and lecture summaries with campus peers on NotePilot.">
   <meta name="api-base-url" content="https://note-pilot-api.hannsraaz.workers.dev">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
-  <link rel="stylesheet" href="./css/style.css?v=1.1">
+  <link rel="stylesheet" href="./css/style.css">
   <script src="./js/env.js"></script>
 </head>
 <body data-page="home">
-  <div class="app-shell">
-    <aside id="sidebarShell" class="sidebar-shell"></aside>
-    <div class="app-content-shell">
-      <header id="topbarShell" class="topbar-shell"></header>
-      <main class="page page-home">
-        <section class="apple-hero">
-          <div class="apple-hero-glow" aria-hidden="true"></div>
-          <div class="apple-hero-inner">
-            <span class="apple-pill-eyebrow">Built for shared campus intelligence</span>
-            <h1>Discover, upload, and organize notes.</h1>
-            <p class="apple-hero-lead">NotePilot helps students publish polished PDF notes, browse trending material, and save the most useful study packs across every semester.</p>
-            <div class="apple-hero-actions">
-              <a class="button button-primary button-pill" href="./upload.html">Upload Notes</a>
-              <a class="button button-secondary button-pill" href="#browse-section">Browse Library</a>
-            </div>
-            <div class="apple-hero-badges">
-              <span class="badge-soft">Google Login</span>
-              <span class="badge-soft">Firebase Storage PDFs</span>
-              <span class="badge-soft">Firebase Powered</span>
+
+  <!-- Top Navigation Bar -->
+  <header class="np-topbar">
+    <div class="np-topbar-inner">
+      <div class="np-topbar-left">
+        <a class="np-logo" href="./index.html">
+          <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span>NotePilot</span>
+        </a>
+        <nav class="np-nav">
+          <a class="np-nav-link is-active" href="./index.html">Notes</a>
+          <a class="np-nav-link" href="#browse-section">Subjects</a>
+          <a class="np-nav-link" href="#semester-section">Semesters</a>
+          <a class="np-nav-link" href="./upload.html">Upload</a>
+        </nav>
+      </div>
+      <div class="np-topbar-right">
+        <button class="np-search-trigger" type="button" id="searchTrigger">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Search notes...</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <button class="np-icon-btn" type="button" data-theme-toggle aria-label="Toggle theme">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <button class="np-icon-btn" type="button" aria-label="Notifications">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </button>
+        <a id="userAvatarLink" class="np-avatar-btn" href="./login.html" aria-label="Account">
+          <svg id="userAvatarFallback" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="userAvatarInitials" class="np-avatar-initials hidden"></span>
+        </a>
+        <button id="mobileMenuBtn" class="np-icon-btn np-mobile-menu-btn" type="button" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hidden shell containers the JS expects -->
+  <aside id="sidebarShell" class="hidden"></aside>
+  <div id="topbarShell" class="hidden"></div>
+
+  <!-- Main Content -->
+  <div class="np-layout">
+    <main class="np-main">
+
+      <!-- Hero Section -->
+      <section class="np-hero">
+        <div class="np-hero-content">
+          <span class="np-eyebrow">STUDY SMARTER</span>
+          <h1>Your college notes, organized.</h1>
+          <p class="np-hero-sub">Upload, discover and access high-quality notes for your subjects.</p>
+          <div class="np-hero-actions">
+            <a class="np-btn np-btn-primary" href="./upload.html">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Upload Notes
+            </a>
+            <a class="np-btn np-btn-secondary" href="#browse-section">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+              Browse Notes
+            </a>
+          </div>
+        </div>
+        <div class="np-hero-visual">
+          <div class="np-paper-stack">
+            <div class="np-paper np-paper-back"></div>
+            <div class="np-paper np-paper-mid"></div>
+            <div class="np-paper np-paper-front">
+              <div class="np-paper-curl"></div>
             </div>
           </div>
+        </div>
+      </section>
 
-          <div class="apple-bento-stats">
-            <article class="bento-stat">
-              <span class="metric-label">Active Notes</span>
+      <!-- Browse by Semester -->
+      <section id="semester-section" class="np-section">
+        <div class="np-section-header">
+          <h2>Browse by Semester</h2>
+          <a class="np-view-all" href="#browse-section">View all →</a>
+        </div>
+        <div class="np-semester-row" id="semesterRow">
+          <a class="np-semester-card is-active" href="#browse-section" data-semester="Semester 1">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <strong>1st Sem</strong>
+            <span id="sem1Count">0 notes</span>
+          </a>
+          <a class="np-semester-card" href="#browse-section" data-semester="Semester 2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <strong>2nd Sem</strong>
+            <span id="sem2Count">0 notes</span>
+          </a>
+          <a class="np-semester-card" href="#browse-section" data-semester="Semester 3">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <strong>3rd Sem</strong>
+            <span id="sem3Count">0 notes</span>
+          </a>
+          <a class="np-semester-card" href="#browse-section" data-semester="Semester 4">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <strong>4th Sem</strong>
+            <span id="sem4Count">0 notes</span>
+          </a>
+          <a class="np-semester-card" href="#browse-section" data-semester="Semester 5">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <strong>5th Sem</strong>
+            <span id="sem5Count">0 notes</span>
+          </a>
+          <a class="np-semester-card" href="#browse-section" data-semester="Semester 6">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <strong>6th Sem</strong>
+            <span id="sem6Count">0 notes</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Recent Uploads -->
+      <section class="np-section">
+        <div class="np-section-header">
+          <h2>Recent Uploads</h2>
+          <a class="np-view-all" href="#browse-section">View all →</a>
+        </div>
+        <div class="np-recent-list" id="recentGrid">
+          <!-- JS fills this -->
+        </div>
+      </section>
+
+      <!-- Browse / Search Section -->
+      <section id="browse-section" class="np-section">
+        <div class="np-section-header">
+          <h2>Browse Library</h2>
+        </div>
+        <form id="browseForm" class="np-search-bar-inline">
+          <div class="np-search-input-wrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="searchInput" type="search" placeholder="Search by title or subject...">
+          </div>
+          <select id="semesterFilter">
+            <option value="all">All Semesters</option>
+          </select>
+          <select id="categoryFilter">
+            <option value="all">All Categories</option>
+          </select>
+          <button class="np-btn np-btn-primary" type="submit">Search</button>
+        </form>
+        <div class="np-notes-grid" id="notesGrid">
+          <!-- JS fills this -->
+        </div>
+      </section>
+
+      <!-- Trending (kept for data, rendered as grid) -->
+      <div id="trendingGrid" class="hidden"></div>
+    </main>
+
+    <!-- Right Sidebar -->
+    <aside class="np-sidebar">
+      <!-- Your Library Card -->
+      <div class="np-sidebar-card">
+        <div class="np-sidebar-card-header">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <h3>Your Library</h3>
+        </div>
+        <div class="np-library-stats">
+          <div class="np-lib-stat">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <div>
               <strong id="heroNotesCount">0</strong>
-            </article>
-            <article class="bento-stat">
-              <span class="metric-label">Contributors</span>
+              <span>Total Notes</span>
+            </div>
+          </div>
+          <div class="np-lib-stat">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <div>
               <strong id="heroContributorsCount">0</strong>
-            </article>
-            <article class="bento-stat">
-              <span class="metric-label">Trending Today</span>
-              <strong id="heroTrendingCount">0</strong>
-            </article>
-            <article class="bento-stat">
-              <span class="metric-label">Saved Collections</span>
+              <span>Students</span>
+            </div>
+          </div>
+          <div class="np-lib-stat">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <div>
               <strong id="heroSavedCount">0</strong>
-            </article>
-          </div>
-        </section>
-
-        <section class="apple-bento-features">
-          <article class="bento-feature">
-            <span class="bento-num">01</span>
-            <h3>Upload polished notes</h3>
-            <p>Upload PDFs to Gdrive, then sync the note metadata, tags, and share links with your peers.</p>
-          </article>
-          <article class="bento-feature">
-            <span class="bento-num">02</span>
-            <h3>Browse what matters</h3>
-            <p>Search by title or subject, filter by semester and category, and jump straight into the best material.</p>
-          </article>
-          <article class="bento-feature">
-            <span class="bento-num">03</span>
-            <h3>Build your study stack</h3>
-            <p>Bookmark standout notes, like helpful uploads, and keep your personal dashboard organized.</p>
-          </article>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading">
-            <div>
-              <span class="eyebrow">Momentum</span>
-              <h2>Trending notes</h2>
-            </div>
-            <a class="text-link" href="#browse-section">Explore all notes</a>
-          </div>
-          <div id="trendingGrid" class="notes-grid notes-grid-featured"></div>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading">
-            <div>
-              <span class="eyebrow">Fresh uploads</span>
-              <h2>Recently added</h2>
+              <span>Downloads</span>
             </div>
           </div>
-          <div id="recentGrid" class="notes-grid"></div>
-        </section>
+        </div>
+      </div>
 
-        <section id="browse-section" class="section-block">
-          <div class="section-heading">
-            <div>
-              <span class="eyebrow">Browse library</span>
-              <h2>Search, filter, and discover notes</h2>
-            </div>
-          </div>
-          <form id="browseForm" class="card search-panel">
-            <label class="input-group input-group-large">
-              <span>Search by title or subject</span>
-              <input id="searchInput" type="search" placeholder="Try Data Structures, Thermodynamics, Constitutional Law...">
-            </label>
-            <label class="input-group">
-              <span>Semester</span>
-              <select id="semesterFilter">
-                <option value="all">All Semesters</option>
-              </select>
-            </label>
-            <label class="input-group">
-              <span>Category</span>
-              <select id="categoryFilter">
-                <option value="all">All Categories</option>
-              </select>
-            </label>
-            <button class="button button-primary" type="submit">Search Notes</button>
-          </form>
-          <div id="notesGrid" class="notes-grid"></div>
-        </section>
-      </main>
+      <!-- Trending Notes Card -->
+      <div class="np-sidebar-card">
+        <div class="np-sidebar-card-header">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+          <h3>Trending Notes</h3>
+        </div>
+        <div class="np-trending-list" id="trendingSidebar">
+          <!-- JS fills this -->
+        </div>
+        <a class="np-view-all np-view-all-bottom" href="#browse-section">View all →</a>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Search Modal (Cmd+K) -->
+  <div class="np-search-modal" id="searchModal">
+    <div class="np-search-modal-backdrop" id="searchModalBackdrop"></div>
+    <div class="np-search-modal-content">
+      <div class="np-search-modal-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="cmdkInput" type="search" placeholder="Search notes, subjects, semesters..." autofocus>
+        <kbd>ESC</kbd>
+      </div>
     </div>
   </div>
+
+  <!-- Mobile nav drawer -->
+  <div class="np-mobile-drawer-backdrop" id="mobileDrawerBackdrop"></div>
+  <nav class="np-mobile-drawer" id="mobileDrawer">
+    <div class="np-mobile-drawer-header">
+      <span class="np-logo">
+        <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span>NotePilot</span>
+      </span>
+      <button class="np-icon-btn" type="button" id="mobileDrawerClose" aria-label="Close menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <a class="np-mobile-nav-link is-active" href="./index.html">Notes</a>
+    <a class="np-mobile-nav-link" href="#browse-section">Subjects</a>
+    <a class="np-mobile-nav-link" href="#semester-section">Semesters</a>
+    <a class="np-mobile-nav-link" href="./upload.html">Upload</a>
+    <a class="np-mobile-nav-link" href="./dashboard.html">Dashboard</a>
+    <a class="np-mobile-nav-link" href="./login.html" id="mobileAuthLink">Login</a>
+  </nav>
 
   <script type="module" src="./js/main.js"></script>
 </body>
