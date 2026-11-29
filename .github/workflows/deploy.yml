@@ -34,6 +34,7 @@ jobs:
           cp -r css js docs *.html _site/
           # Ensure .nojekyll is present so assets and dotfiles are not ignored by Jekyll
           touch _site/.nojekyll
+          node scripts/version-assets.mjs
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
