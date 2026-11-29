@@ -1,17 +1,28 @@
 import { config, loadRemoteConfig } from "./config.js";
 
-let googleAccessToken = sessionStorage.getItem("google_drive_access_token") || null;
+let googleAccessToken = null;
 
 export function getGoogleDriveToken() {
+  const expires = Number(sessionStorage.getItem("google_drive_token_expires") || 0);
+  const client = sessionStorage.getItem("google_drive_token_client");
+  if (client !== config.googleDrive.clientId || expires <= Date.now()) {
+    setGoogleDriveToken(null);
+    return null;
+  }
+  googleAccessToken = sessionStorage.getItem("google_drive_access_token") || null;
   return googleAccessToken;
 }
 
-export function setGoogleDriveToken(token) {
+export function setGoogleDriveToken(token, expiresIn = 3600) {
   googleAccessToken = token;
   if (token) {
     sessionStorage.setItem("google_drive_access_token", token);
+    sessionStorage.setItem("google_drive_token_client", config.googleDrive.clientId);
+    sessionStorage.setItem("google_drive_token_expires", String(Date.now() + Math.max(0, Number(expiresIn) - 60) * 1000));
   } else {
     sessionStorage.removeItem("google_drive_access_token");
+    sessionStorage.removeItem("google_drive_token_client");
+    sessionStorage.removeItem("google_drive_token_expires");
   }
 }
 
@@ -50,8 +61,9 @@ function loadGsiScript() {
 export async function authenticateGoogleDrive() {
   await loadRemoteConfig();
 
-  if (googleAccessToken) {
-    return googleAccessToken;
+  const cachedToken = getGoogleDriveToken();
+  if (cachedToken) {
+    return cachedToken;
   }
 
   await loadGsiScript();
@@ -72,7 +84,7 @@ export async function authenticateGoogleDrive() {
             return;
           }
           if (response.access_token) {
-            setGoogleDriveToken(response.access_token);
+            setGoogleDriveToken(response.access_token, response.expires_in);
             resolve(response.access_token);
           } else {
             reject(new Error("No access token returned from Google."));
