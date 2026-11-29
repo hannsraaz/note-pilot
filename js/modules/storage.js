@@ -65,6 +65,7 @@ export async function authenticateGoogleDrive() {
       const client = google.accounts.oauth2.initTokenClient({
         client_id: config.googleDrive.clientId,
         scope: "https://www.googleapis.com/auth/drive.file",
+        error_callback: (error) => reject(new Error(error.type === "popup_closed" ? "Google Drive authorization was cancelled." : "Unable to open Google Drive authorization. Allow popups and try again.")),
         callback: (response) => {
           if (response.error) {
             reject(new Error(`Google Authentication failed: ${response.error_description || response.error}`));
@@ -190,10 +191,10 @@ export async function uploadPdfToStorage(file, user, { onProgress } = {}) {
 
     if (!permissionResponse.ok) {
       const errText = await permissionResponse.text();
-      console.warn("Could not set file permissions to public read on Google Drive:", errText);
+      throw new Error("The PDF was uploaded to your Drive, but could not be shared. Check your Drive sharing permissions before trying again.");
     }
   } catch (err) {
-    console.warn("Failed calling Google Drive permissions API:", err);
+    throw err;
   }
 
   // 4. Return links for NotePilot (supporting Drive file fallbacks)

@@ -19,7 +19,7 @@ function getRedirectTarget() {
   }
 
   try {
-    const normalized = new URL(redirect, window.location.origin);
+    const normalized = new URL(redirect, window.location.href);
     if (normalized.origin !== window.location.origin) {
       return "./dashboard.html";
     }
@@ -108,5 +108,7 @@ signupForm?.addEventListener("submit", async (event) => {
 });
 
 initStandalonePage({
-  redirectIfAuthenticated: true
+  onAuthResolved: (user) => {
+    if (user) window.location.href = getRedirectTarget();
+  }
 });

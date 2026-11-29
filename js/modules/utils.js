@@ -121,8 +121,17 @@ export function getNoteFileLinks(note = {}) {
 
   return {
     provider: note.storageProvider || (note.storagePath ? "firebase" : note.driveFileId ? "google-drive" : "unknown"),
-    openUrl,
-    downloadUrl,
-    previewUrl
+    openUrl: safeHttpsUrl(openUrl),
+    downloadUrl: safeHttpsUrl(downloadUrl),
+    previewUrl: safeHttpsUrl(previewUrl)
   };
+}
+
+function safeHttpsUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
 }

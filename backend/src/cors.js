@@ -4,7 +4,7 @@
 
 export function parseAllowedOrigins(allowedOriginSetting) {
   if (!allowedOriginSetting) {
-    return ["*"];
+    return [];
   }
   return allowedOriginSetting.split(",").map((s) => s.trim()).filter(Boolean);
 }
@@ -14,30 +14,16 @@ export function isOriginAllowed(origin, allowedOrigins) {
   if (allowedOrigins.includes("*")) return true;
   if (allowedOrigins.includes(origin)) return true;
 
-  // Support GitHub Pages domains automatically if listed or matching repo
-  try {
-    const url = new URL(origin);
-    if (url.hostname.endsWith(".github.io")) {
-      return true;
-    }
-    // Allow localhost during development
-    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
-      return true;
-    }
-  } catch {
-    return false;
-  }
-
   return false;
 }
 
 export function getCorsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = parseAllowedOrigins(env.ALLOWED_ORIGIN);
-  const allowOrigin = isOriginAllowed(origin, allowed) ? origin : (allowed[0] || "*");
+  const allowOrigin = origin && isOriginAllowed(origin, allowed) ? origin : null;
 
   return {
-    "Access-Control-Allow-Origin": allowOrigin,
+    ...(allowOrigin ? { "Access-Control-Allow-Origin": allowOrigin } : {}),
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
     "Access-Control-Max-Age": "86400",
@@ -47,7 +33,7 @@ export function getCorsHeaders(request, env) {
 
 export function handleOptions(request, env) {
   return new Response(null, {
-    status: 204,
+    status: isOriginAllowed(request.headers.get("Origin"), parseAllowedOrigins(env.ALLOWED_ORIGIN)) ? 204 : 403,
     headers: getCorsHeaders(request, env)
   });
 }
@@ -58,6 +44,8 @@ export function jsonResponse(data, status = 200, request, env, extraHeaders = {}
     status,
     headers: {
       "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
       ...corsHeaders,
       ...extraHeaders
     }

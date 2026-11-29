@@ -168,9 +168,10 @@ export async function signInWithEmail(email, password, env) {
   };
 }
 
-export async function signInWithGoogle(token, origin, env) {
+export async function signInWithGoogle(token, origin, env, tokenType) {
   const url = `${FIREBASE_AUTH_BASE}/accounts:signInWithIdp?key=${env.FIREBASE_API_KEY}`;
-  const param = token.startsWith("ya29.") ? `access_token=${encodeURIComponent(token)}` : `id_token=${encodeURIComponent(token)}`;
+  const type = tokenType || (token.startsWith("ya29.") ? "access_token" : "id_token");
+  const param = `${type}=${encodeURIComponent(token)}`;
   
   const response = await fetch(url, {
     method: "POST",
@@ -234,7 +235,8 @@ export async function verifyUserToken(idToken, env) {
   });
 
   if (!response.ok) {
-    return null;
+    if (response.status === 400 || response.status === 401) return null;
+    throw Object.assign(new Error("Authentication service unavailable. Please try again."), { status: 503 });
   }
 
   const data = await response.json();
@@ -262,7 +264,7 @@ export async function refreshIdToken(refreshToken, env) {
   });
 
   if (!response.ok) {
-    throw new Error("Unable to refresh user token.");
+    throw Object.assign(new Error("Unable to refresh user token."), { status: response.status === 400 ? 401 : 503 });
   }
 
   const data = await response.json();
@@ -294,7 +296,8 @@ export async function syncUserProfile(uid, payload, env, idToken) {
       createdAt: existing?.createdAt || now
     };
 
-    const url = `${base}/users/${uid}?key=${env.FIREBASE_API_KEY}`;
+    const mask = Object.keys(fields).map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`).join("&");
+    const url = `${base}/users/${uid}?${mask}&key=${env.FIREBASE_API_KEY}`;
     const res = await firestoreFetch(url, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

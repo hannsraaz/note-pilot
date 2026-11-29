@@ -102,7 +102,7 @@ async function tryRefreshToken() {
     });
 
     if (!res.ok) {
-      clearStoredSession();
+      if (res.status === 401 || res.status === 400) clearStoredSession();
       return null;
     }
 
@@ -149,17 +149,17 @@ export async function apiRequest(endpoint, { method = "GET", body, headers = {},
   }
 
   // Auto-refresh token if 401 Unauthorized received
-  if (response.status === 401 && getStoredRefreshToken()) {
+  if (response.status === 401 && token && !cleanEndpoint.startsWith("/api/auth/login") && !cleanEndpoint.startsWith("/api/auth/google") && getStoredRefreshToken()) {
     if (!isRefreshing) {
       isRefreshing = true;
       const newToken = await tryRefreshToken();
       isRefreshing = false;
+      onRefreshed(newToken);
 
       if (newToken) {
-        onRefreshed(newToken);
         requestHeaders["Authorization"] = `Bearer ${newToken}`;
         options.headers = requestHeaders;
-        return (await fetch(url, options)).json();
+        response = await fetch(url, options);
       }
     } else {
       return new Promise((resolve, reject) => {
@@ -172,7 +172,9 @@ export async function apiRequest(endpoint, { method = "GET", body, headers = {},
           options.headers = requestHeaders;
           try {
             const retryRes = await fetch(url, options);
-            resolve(await retryRes.json());
+            const retryData = await retryRes.json();
+            if (!retryRes.ok) throw new Error(retryData.error || "Request failed after session refresh.");
+            resolve(retryData);
           } catch (e) {
             reject(e);
           }
@@ -197,7 +199,7 @@ export async function apiRequest(endpoint, { method = "GET", body, headers = {},
     const message = (data && typeof data === "object" && data.error) ||
       (typeof data === "string" && data) ||
       `Request failed with status ${response.status}`;
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: response.status });
   }
 
   return data;

@@ -67,9 +67,9 @@ export function observeAuthState(callback) {
         clearStoredSession();
       }
       callback(currentUser);
-    } catch {
+    } catch (error) {
       // If server verification fails, session is expired/invalid
-      clearStoredSession();
+      if (error.status === 401) clearStoredSession();
       currentUser = null;
       callback(null);
     }
@@ -94,7 +94,8 @@ export async function signInWithGoogle() {
     try {
       const client = google.accounts.oauth2.initTokenClient({
         client_id: clientId,
-        scope: "email profile openid https://www.googleapis.com/auth/drive.file",
+        scope: "email profile openid",
+        error_callback: (error) => reject(new Error(error.type === "popup_closed" ? "Google sign-in was cancelled." : "Unable to open Google sign-in. Allow popups and try again.")),
         callback: async (response) => {
           if (response.error) {
             reject(new Error(response.error_description || response.error));
@@ -104,14 +105,11 @@ export async function signInWithGoogle() {
           try {
             const authResult = await apiRequest("/api/auth/google", {
               method: "POST",
-              body: { idToken: response.access_token }
+              body: { accessToken: response.access_token }
             });
 
             setStoredSession(authResult.token, authResult.refreshToken, authResult.user);
             notifyAuthListeners(authResult.user);
-
-            // Store Google Drive access token for drive uploads
-            sessionStorage.setItem("google_drive_access_token", response.access_token);
 
             resolve(authResult.user);
           } catch (apiError) {

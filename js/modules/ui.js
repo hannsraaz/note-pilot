@@ -278,7 +278,7 @@ function actionsMarkup(actions = []) {
     <div class="hero-actions">
       ${actions.map((action) => {
         if (action.href) {
-          return `<a class="button ${action.variant || "button-secondary"}" href="${action.href}" ${action.external ? 'target="_blank" rel="noopener noreferrer"' : ""}>${escapeHtml(action.label)}</a>`;
+          return `<a class="button ${action.variant || "button-secondary"}" href="${escapeHtml(action.href)}" ${action.external ? 'target="_blank" rel="noopener noreferrer"' : ""}>${escapeHtml(action.label)}</a>`;
         }
 
         return `<button class="button ${action.variant || "button-secondary"}" type="button" data-note-action="${escapeHtml(action.action)}" data-note-id="${escapeHtml(action.noteId || "")}">${escapeHtml(action.label)}</button>`;

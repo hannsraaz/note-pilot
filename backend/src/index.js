@@ -149,14 +149,14 @@ export default {
 
       if (path === "/api/auth/google" && method === "POST") {
         const body = await parseBody(request);
-        const idToken = body.idToken;
+        const idToken = body.accessToken || body.idToken;
 
         if (!idToken) {
           return jsonResponse({ error: "Google ID token is required." }, 400, request, env);
         }
 
         const origin = request.headers.get("Origin") || "http://localhost";
-        const authResult = await signInWithGoogle(idToken, origin, env);
+        const authResult = await signInWithGoogle(idToken, origin, env, body.accessToken ? "access_token" : undefined);
         return jsonResponse(authResult, 200, request, env);
       }
 
@@ -178,7 +178,7 @@ export default {
         }
 
         const user = await verifyUserToken(token, env);
-        return jsonResponse({ user }, 200, request, env);
+        return jsonResponse(user ? { user } : { error: "Session expired. Please sign in again." }, user ? 200 : 401, request, env);
       }
 
       if (path === "/api/auth/logout" && method === "POST") {
