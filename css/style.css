@@ -456,7 +456,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* --- Semester Row --- */
 .np-semester-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.75rem;
   overflow-x: auto;
   scrollbar-width: none;
@@ -1408,7 +1409,20 @@ html[data-theme="dark"] .np-trending-badge {
 .comment-item { padding: 0.85rem 1rem; display: grid; gap: 0.75rem; }
 .comment-item-body { color: var(--text-secondary); font-size: 0.94rem; }
 
-.empty-state { display: grid; place-items: center; gap: 0.45rem; min-height: 180px; padding: 1.5rem; text-align: center; border-radius: var(--radius-lg); border: 1px dashed var(--border-strong); background: var(--bg-secondary); }
+.empty-state,
+.np-empty-state {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  gap: 0.45rem;
+  min-height: 180px;
+  padding: 1.5rem;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-secondary);
+  width: 100%;
+}
 .empty-state.compact { min-height: auto; }
 
 .skeleton-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; }
