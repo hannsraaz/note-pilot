@@ -1,58 +1,59 @@
 :root {
   color-scheme: light;
-  --bg: #f5f5f7;
-  --bg-elevated: #ffffff;
-  --bg-panel: rgba(255, 255, 255, 0.72);
-  --bg-soft: rgba(0, 113, 227, 0.08);
+  --bg: #ffffff;
+  --bg-elevated: #fcfdfd;
+  --bg-panel: rgba(255, 255, 255, 0.9);
+  --bg-soft: #f0fdf4;
   --bg-strong: #ffffff;
-  --text: #1d1d1f;
-  --text-muted: #515154;
-  --text-soft: #6e6e73;
-  --border: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.16);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.04);
-  --primary: #0071e3;
-  --primary-2: #0077ed;
-  --primary-3: rgba(0, 113, 227, 0.18);
-  --success: #34c759;
-  --warning: #ff9f0a;
-  --danger: #ff3b30;
-  --hero-gradient: linear-gradient(180deg, #ffffff 0%, #f5f5f7 100%);
-  --body-gradient: linear-gradient(180deg, #f5f5f7 0%, #ffffff 100%);
-  --glass: blur(20px) saturate(180%);
-  --radius-xl: 20px;
-  --radius-lg: 14px;
-  --radius-md: 10px;
-  --radius-sm: 8px;
+  --text: #062f1e;
+  --text-muted: #14532d;
+  --text-soft: #4f7a62;
+  --border: rgba(16, 185, 129, 0.08);
+  --border-strong: rgba(16, 185, 129, 0.16);
+  --shadow: 0 16px 36px rgba(6, 47, 30, 0.04);
+  --shadow-soft: 0 8px 20px rgba(6, 47, 30, 0.02);
+  --primary: #059669;
+
+  --primary-2: #10b981;
+  --primary-3: #a7f3d0;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --hero-gradient: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+  --body-gradient: linear-gradient(180deg, #ffffff 0%, #f4fbf7 100%);
+  --glass: blur(16px);
+  --radius-xl: 16px;
+  --radius-lg: 12px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
   --sidebar-width: 260px;
-  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Space Grotesk", system-ui, sans-serif;
-  --transition: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  --font-body: "Plus Jakarta Sans", sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #000000;
-  --bg-elevated: #1c1c1e;
-  --bg-panel: rgba(28, 28, 30, 0.72);
-  --bg-soft: rgba(10, 132, 255, 0.16);
-  --bg-strong: #2c2c2e;
-  --text: #f5f5f7;
-  --text-muted: #d1d1d6;
-  --text-soft: #98989d;
+  --bg: #0E1428;
+  --bg-elevated: #0a0a0c;
+  --bg-panel: rgba(0, 0, 0, 0.88);
+  --bg-soft: rgba(68, 162, 239, 0.283);
+  --bg-strong: #0e0e12;
+  --text: #ffffff;
+  --text-muted: #0496ff;
+  --text-soft: #ffffff;
   --border: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.24);
-  --shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-soft: 0 6px 20px rgba(0, 0, 0, 0.4);
-  --primary: #0a84ff;
-  --primary-2: #409cff;
-  --primary-3: rgba(10, 132, 255, 0.24);
-  --success: #30d158;
-  --warning: #ffd60a;
-  --danger: #ff453a;
-  --hero-gradient: linear-gradient(180deg, #1c1c1e 0%, #0a0a0c 100%);
-  --body-gradient: linear-gradient(180deg, #000000 0%, #0a0a0c 100%);
+  --border-strong: rgba(255, 255, 255, 0.865);
+  --shadow: 0 16px 36px rgba(0, 0, 0, 0.8);
+  --shadow-soft: 0 8px 20px rgba(0, 0, 0, 0.6);
+  --primary: #1f9acb;
+  --primary-2: #1d202380;
+  --primary-3: #5484a8;
+  --success: #2B9FDD;
+  --warning: #fbbf24;
+  --danger: #ef4444;
+  --hero-gradient: linear-gradient(180deg, #0c0c0e 0%, #000000 100%);
+  --body-gradient: linear-gradient(180deg, #000000 0%, #0a0303 100%);
 }
 
 * {
@@ -61,9 +62,6 @@ html[data-theme="dark"] {
 
 html {
   scroll-behavior: smooth;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -72,9 +70,7 @@ body {
   background: var(--body-gradient);
   color: var(--text);
   font-family: var(--font-body);
-  line-height: 1.5;
-  letter-spacing: 0;
-  transition: background-color 280ms ease, color 280ms ease;
+  line-height: 1.6;
 }
 
 img {
@@ -1453,6 +1449,8 @@ iframe {
     padding: 0.8rem;
   }
 }
+<<<<<<< Updated upstream
+=======
 
 /* ==========================================================================
    Apple Design System Refinements (Typography, Materials, Tactile Motion)
@@ -1531,3 +1529,229 @@ h2, h3 {
     border-width: 1.5px;
   }
 }
+
+/* ==========================================================================
+   New Apple Editorial + Bento Home Layout
+   ========================================================================== */
+
+body[data-page="home"] .page-home {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 3.5rem;
+}
+
+.apple-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: 4rem 2.5rem 2.5rem;
+  background: var(--hero-gradient);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.75rem;
+}
+
+.apple-hero-glow {
+  position: absolute;
+  inset: -40% auto auto 50%;
+  transform: translateX(-50%);
+  width: 720px;
+  height: 420px;
+  background: radial-gradient(circle, var(--primary-3) 0%, transparent 70%);
+  filter: blur(60px);
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+.apple-hero-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.apple-pill-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--border);
+}
+
+.apple-hero-inner h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5.5vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.apple-hero-lead {
+  margin: 0;
+  font-size: clamp(1.05rem, 1.8vw, 1.25rem);
+  line-height: 1.5;
+  color: var(--text-soft);
+  max-width: 600px;
+}
+
+.apple-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.875rem;
+  margin-top: 0.5rem;
+}
+
+.button-pill {
+  border-radius: 999px;
+  padding: 0.8rem 1.75rem;
+  font-weight: 600;
+}
+
+.apple-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.apple-bento-stats {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.bento-stat {
+  background: var(--bg-panel);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.25rem 1.25rem;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.bento-stat strong {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.bento-quote {
+  grid-column: 1 / -1;
+  background: var(--bg-panel);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.bento-quote p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.apple-bento-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.bento-feature {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 2rem;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+}
+
+.bento-feature:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+  border-color: var(--border-strong);
+}
+
+.bento-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  background: var(--bg-soft);
+  color: var(--primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.bento-feature h3 {
+  margin: 0.25rem 0 0;
+  font-size: 1.25rem;
+  color: var(--text);
+}
+
+.bento-feature p {
+  margin: 0;
+  color: var(--text-soft);
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+  .apple-bento-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .apple-bento-features {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .apple-hero {
+    padding: 2.75rem 1.25rem 1.5rem;
+    border-radius: 22px;
+  }
+  .apple-bento-stats {
+    grid-template-columns: 1fr;
+  }
+}
+>>>>>>> Stashed changes
