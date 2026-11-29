@@ -236,11 +236,12 @@ initShellPage("home", {
     try {
       await loadNotePage();
     } catch (error) {
-      showToast(error.message, "error");
+      const safeErrorMessage = escapeHtml(error?.message || String(error || "An unexpected error occurred."));
+      showToast(error?.message || "An unexpected error occurred.", "error");
       qs(".note-page").innerHTML = `
         <div class="empty-state">
           <h3>Unable to load this note</h3>
-          <p>${error.message}</p>
+          <p>${safeErrorMessage}</p>
         </div>
       `;
     }
