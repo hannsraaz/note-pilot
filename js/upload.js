@@ -142,7 +142,7 @@ form?.addEventListener("submit", async (event) => {
   }
 });
 
-initShellPage("upload", {
+initShellPage({
   requireAuth: true,
   onAuthResolved: async (user) => {
     if (!user) {

@@ -19,10 +19,3 @@ export const CATEGORIES = [
   "Reference",
   "Project Notes"
 ];
-
-export const NAV_ITEMS = [
-  { key: "home", label: "Explore Notes", description: "Trending & browse", href: "./index.html" },
-  { key: "upload", label: "Upload Notes", description: "Publish PDFs", href: "./upload.html" },
-  { key: "dashboard", label: "Dashboard", description: "Uploads & saved", href: "./dashboard.html" },
-  { key: "login", label: "Login", description: "Access account", href: "./login.html" }
-];

@@ -1,6 +1,4 @@
-import { initTheme, toggleTheme } from "./theme.js";
-import { config } from "./config.js";
-import { NAV_ITEMS, CATEGORIES, SEMESTERS } from "./constants.js";
+import { CATEGORIES, SEMESTERS } from "./constants.js";
 import {
   escapeHtml,
   formatDate,
@@ -13,7 +11,6 @@ import {
 
 let toastRoot;
 let loadingOverlay;
-let drawerBackdrop;
 
 function ensureUiScaffold() {
   if (!toastRoot) {
@@ -33,15 +30,6 @@ function ensureUiScaffold() {
       </div>
     `;
     document.body.append(loadingOverlay);
-  }
-
-  if (!drawerBackdrop) {
-    drawerBackdrop = document.createElement("button");
-    drawerBackdrop.type = "button";
-    drawerBackdrop.className = "mobile-drawer-backdrop";
-    drawerBackdrop.setAttribute("aria-label", "Close navigation drawer");
-    drawerBackdrop.addEventListener("click", closeMobileDrawer);
-    document.body.append(drawerBackdrop);
   }
 }
 
@@ -67,110 +55,6 @@ export function setLoading(isVisible, message = "Please wait a moment.") {
   }
 }
 
-function navMarkup(activeKey) {
-  return NAV_ITEMS.map((item) => `
-    <a class="nav-link ${item.key === activeKey ? "is-active" : ""}" href="${item.href}">
-      <strong>${item.label}</strong>
-      <span>${item.description}</span>
-    </a>
-  `).join("");
-}
-
-export function renderShell(activeKey) {
-  ensureUiScaffold();
-
-  const sidebarHost = document.getElementById("sidebarShell");
-  const topbarHost = document.getElementById("topbarShell");
-
-  if (sidebarHost) {
-    sidebarHost.innerHTML = `
-      <aside class="sidebar">
-        <a class="brand-lockup" href="./index.html">
-          <span>${config.app.name}</span>
-        </a>
-        <nav class="sidebar-nav">
-          ${navMarkup(activeKey)}
-        </nav>
-        <div class="sidebar-footer">
-          <article class="sidebar-cta">
-            <h3>Ready to publish?</h3>
-            <p>Upload polished PDF notes and help the next student move faster.</p>
-            <a class="button button-primary button-block" href="./upload.html">Start Upload</a>
-          </article>
-        </div>
-      </aside>
-    `;
-  }
-
-  if (topbarHost) {
-    topbarHost.innerHTML = `
-      <div class="topbar">
-        <div class="topbar-left">
-          <button id="mobileNavButton" class="mobile-nav-button" type="button" aria-label="Open navigation">☰</button>
-        </div>
-        <div class="topbar-right">
-          <div class="topbar-actions">
-            <button class="theme-toggle" data-theme-toggle type="button" aria-label="Dark mode" aria-pressed="false"></button>
-            <a id="authCtaPrimary" class="button button-secondary" href="./login.html">Login</a>
-            <button id="authCtaSecondary" class="button button-ghost hidden" type="button" data-auth-action="logout">Logout</button>
-          </div>
-          <a id="userPill" aria-label="Dashboard" class="user-pill hidden" href="./dashboard.html">
-            <div id="shellUserAvatar" class="profile-avatar"></div>
-            <div class="user-pill-copy">
-              <strong id="shellUserName">Guest</strong>
-              <span id="shellUserMeta">Sign in to save notes</span>
-            </div>
-          </a>
-        </div>
-      </div>
-    `;
-  }
-}
-
-function closeMobileDrawer() {
-  document.getElementById("sidebarShell")?.classList.remove("is-open");
-  drawerBackdrop?.classList.remove("is-visible");
-}
-
-function openMobileDrawer() {
-  document.getElementById("sidebarShell")?.classList.add("is-open");
-  drawerBackdrop?.classList.add("is-visible");
-}
-
-export function bindShellEvents({ onLogout } = {}) {
-  ensureUiScaffold();
-  initTheme();
-
-  document.addEventListener("click", async (event) => {
-    const target = event.target.closest("[data-theme-toggle], #mobileNavButton, [data-auth-action='logout']");
-
-    if (!target) {
-      return;
-    }
-
-    if (target.matches("[data-theme-toggle]")) {
-      toggleTheme(event, target);
-      return;
-    }
-
-    if (target.id === "mobileNavButton") {
-      openMobileDrawer();
-      return;
-    }
-
-    if (target.dataset.authAction === "logout" && typeof onLogout === "function") {
-      await onLogout();
-      closeMobileDrawer();
-    }
-  });
-
-  window.addEventListener("resize", () => {
-    if (window.innerWidth > 980) {
-      closeMobileDrawer();
-    }
-  });
-}
-
 export function paintAvatar(element, { name, photoURL }) {
   if (!element) {
     return;
@@ -189,37 +73,6 @@ export function paintAvatar(element, { name, photoURL }) {
   }
 
   element.textContent = getInitials(name);
-}
-
-export function updateAuthShell(user) {
-  const primaryCta = document.getElementById("authCtaPrimary");
-  const secondaryCta = document.getElementById("authCtaSecondary");
-  const userPill = document.getElementById("userPill");
-  const userName = document.getElementById("shellUserName");
-  const userMeta = document.getElementById("shellUserMeta");
-  const userAvatar = document.getElementById("shellUserAvatar");
-
-  if (!primaryCta || !secondaryCta || !userPill || !userName || !userMeta || !userAvatar) {
-    return;
-  }
-
-  if (!user) {
-    primaryCta.classList.remove("hidden");
-    primaryCta.href = "./login.html";
-    primaryCta.textContent = "Login";
-    secondaryCta.classList.add("hidden");
-    userPill.classList.add("hidden");
-    return;
-  }
-
-  primaryCta.classList.remove("hidden");
-  primaryCta.href = "./dashboard.html";
-  primaryCta.textContent = "Dashboard";
-  secondaryCta.classList.remove("hidden");
-  userPill.classList.remove("hidden");
-  userName.textContent = user.displayName || "Student";
-  userMeta.textContent = user.email || "Signed in";
-  paintAvatar(userAvatar, { name: user.displayName || "Student", photoURL: user.photoURL });
 }
 
 export function populateSelect(selectElement, values, options = {}) {

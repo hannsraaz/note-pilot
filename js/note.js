@@ -228,7 +228,7 @@ commentsList?.addEventListener("click", async (event) => {
   }
 });
 
-initShellPage("home", {
+initShellPage({
   onAuthResolved: async (user) => {
     activeUser = user;
     updateCommentComposerState();

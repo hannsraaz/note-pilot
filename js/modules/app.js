@@ -1,12 +1,7 @@
 import { getConfigWarnings } from "./config.js";
-import { logoutUser, observeAuthState } from "./auth.js";
-import {
-  bindShellEvents,
-  renderShell,
-  setLoading,
-  showToast,
-  updateAuthShell
-} from "./ui.js";
+import { getCurrentUser, logoutUser, observeAuthState } from "./auth.js";
+import { setLoading, showToast } from "./ui.js";
+import { initNavigation, updateAuthShell } from "./navigation.js";
 
 let warningsShown = false;
 
@@ -27,20 +22,15 @@ function getCurrentPageUrl() {
   return `${fileName}${window.location.search}`;
 }
 
-export function initShellPage(pageKey, { requireAuth = false, onAuthResolved } = {}) {
-  renderShell(pageKey);
-  bindShellEvents({
-    onLogout: async () => {
-      try {
-        await logoutUser();
-        showToast("You have been logged out.", "success");
-        window.location.href = "./login.html";
-      } catch (error) {
-        showToast(error.message, "error");
-      }
+export function initShellPage({ requireAuth = false, onAuthResolved } = {}) {
+  initNavigation(getCurrentUser(), async () => {
+    try {
+      await logoutUser();
+      window.location.href = "./login.html";
+    } catch (error) {
+      showToast(error.message, "error");
     }
   });
-
   showConfigWarningsOnce();
 
   return observeAuthState(async (user) => {
@@ -52,20 +42,7 @@ export function initShellPage(pageKey, { requireAuth = false, onAuthResolved } =
       return;
     }
 
-    await onAuthResolved?.(user);
-  });
-}
-
-export function initStandalonePage({ redirectIfAuthenticated = false, onAuthResolved } = {}) {
-  bindShellEvents();
-  showConfigWarningsOnce();
-
-  return observeAuthState(async (user) => {
-    if (redirectIfAuthenticated && user) {
-      window.location.href = "./dashboard.html";
-      return;
-    }
-
+    if (requireAuth) document.querySelector("main").hidden = false;
     await onAuthResolved?.(user);
   });
 }

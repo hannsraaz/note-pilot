@@ -1,4 +1,4 @@
-import { initStandalonePage, setLoading, showToast } from "./modules/app.js";
+import { initShellPage, setLoading, showToast } from "./modules/app.js";
 import {
   signInWithEmail,
   signInWithGoogle,
@@ -105,7 +105,7 @@ signupForm?.addEventListener("submit", async (event) => {
   }
 });
 
-initStandalonePage({
+initShellPage({
   onAuthResolved: (user) => {
     if (user) window.location.href = getRedirectTarget();
   }

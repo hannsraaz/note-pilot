@@ -1,0 +1,151 @@
+import { getInitials } from "./utils.js";
+import { initTheme, toggleTheme } from "./theme.js";
+
+const items = [
+  ["home", "Notes", "./index.html"],
+  ["library", "Library", "#browse-section"],
+  ["semesters", "Semesters", "#semester-section"],
+  ["upload", "Upload", "./upload.html"]
+];
+
+function links(className) {
+  const home = document.body.dataset.page === "home";
+  return items.map(([key, label, path]) => {
+    const href = !home && path.startsWith("#") ? "./index.html" + path : path;
+    return `<a class="${className}" data-nav="${key}" href="${href}">${label}</a>`;
+  }).join("");
+}
+
+function syncCurrentPage() {
+  let page = document.body.dataset.page;
+  if (page === "home") {
+    page = items.find(([, , path]) => path === location.hash)?.[0] || "home";
+  }
+  for (const link of document.querySelectorAll("[data-nav]")) {
+    const current = link.dataset.nav === page;
+    link.classList.toggle("is-active", current);
+    if (current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+export function updateAuthShell(user) {
+  const avatar = document.getElementById("userAvatarLink");
+  const mobile = document.getElementById("mobileAuthLink");
+  const initials = document.getElementById("userAvatarInitials");
+  avatar.href = mobile.href = user ? "./dashboard.html" : "./login.html";
+  mobile.textContent = user ? "Dashboard" : "Sign in";
+  avatar.setAttribute("aria-label", mobile.textContent);
+  if (["dashboard", "login"].includes(document.body.dataset.page)) {
+    avatar.setAttribute("aria-current", "page");
+    mobile.classList.add("is-active");
+  }
+  document.getElementById("userAvatarFallback").classList.toggle("hidden", !!user);
+  initials.classList.toggle("hidden", !user);
+  initials.textContent = user ? getInitials(user.displayName || "Student") : "";
+  document.getElementById("mobileSignOut").classList.toggle("hidden", !user);
+  document.getElementById("signOut").classList.toggle("hidden", !user);
+}
+
+export function initNavigation(user, onLogout) {
+  const header = document.getElementById("siteHeader");
+  header.innerHTML = `
+    <div class="np-topbar-inner">
+      <div class="np-topbar-left">
+        <a class="np-logo" href="./index.html">
+          <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span>NotePilot</span>
+        </a>
+        <nav class="np-nav" aria-label="Main">${links("np-nav-link")}</nav>
+      </div>
+      <div class="np-topbar-right">
+        <button class="np-search-trigger" type="button" id="searchTrigger" aria-label="Search notes" aria-haspopup="dialog">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Search notes...</span>
+          <kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? "&#8984;K" : "Ctrl K"}</kbd>
+        </button>
+        <button class="np-icon-btn" type="button" data-theme-toggle aria-label="Dark mode" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <a id="userAvatarLink" class="np-avatar-btn" href="./login.html" aria-label="Account">
+          <svg id="userAvatarFallback" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="userAvatarInitials" class="np-avatar-initials hidden"></span>
+        </a>
+        <button class="np-icon-btn hidden" id="signOut" type="button" title="Sign out" aria-label="Sign out">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5M10 12h11m-5-5 5 5-5 5"/></svg>
+        </button>
+        <button id="mobileMenuBtn" aria-haspopup="dialog" class="np-icon-btn np-mobile-menu-btn" type="button" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  `;
+  document.body.insertAdjacentHTML("beforeend", `
+  <dialog class="np-search-modal-content" id="searchModal" aria-label="Search notes">
+    <form action="./index.html#browse-section" method="get">
+      <div class="np-search-modal-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="cmdkInput" name="q" aria-label="Search notes" autofocus type="search" placeholder="Search notes, subjects, semesters...">
+        <kbd>ESC</kbd>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="np-mobile-drawer" id="mobileDrawer" aria-label="Navigation">
+    <div class="np-mobile-drawer-header">
+      <span class="np-logo">
+        <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span>NotePilot</span>
+      </span>
+      <button class="np-icon-btn" type="button" id="mobileDrawerClose" aria-label="Close menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <nav aria-label="Mobile">
+      ${links("np-mobile-nav-link")}
+      <a class="np-mobile-nav-link" href="./login.html" id="mobileAuthLink">Sign in</a>
+      <button class="np-mobile-nav-link hidden" type="button" id="mobileSignOut">Sign out</button>
+    </nav>
+  </dialog>
+  `);
+  syncCurrentPage();
+  window.addEventListener("hashchange", syncCurrentPage);
+  updateAuthShell(user);
+  initTheme();
+  const theme = header.querySelector("[data-theme-toggle]");
+  theme.addEventListener("click", event => toggleTheme(event, theme));
+  document.getElementById("mobileSignOut").addEventListener("click", onLogout);
+  document.getElementById("signOut").addEventListener("click", onLogout);
+
+  const drawer = document.getElementById("mobileDrawer");
+  const search = document.getElementById("searchModal");
+  document.getElementById("mobileMenuBtn").onclick = () => drawer.showModal();
+  document.getElementById("mobileDrawerClose").onclick = () => drawer.close();
+  drawer.querySelector("nav").addEventListener("click", () => drawer.close());
+  window.matchMedia("(min-width: 981px)").addEventListener("change", event => {
+    if (event.matches) drawer.close();
+  });
+  for (const dialog of [drawer, search]) {
+    dialog.addEventListener("click", event => {
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right ||
+          event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    });
+  }
+  document.getElementById("searchTrigger").onclick = () => search.showModal();
+  document.addEventListener("keydown", event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      drawer.close();
+      search.showModal();
+    }
+  });
+  if (document.body.dataset.page === "home") {
+    search.querySelector("form").onsubmit = event => {
+      event.preventDefault();
+      search.close();
+      document.getElementById("searchInput").value = document.getElementById("cmdkInput").value;
+      document.getElementById("browseForm").requestSubmit();
+      document.getElementById("browse-section").scrollIntoView();
+    };
+  }
+}

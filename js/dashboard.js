@@ -216,7 +216,7 @@ for (const choice of collections) {
   });
 }
 
-initShellPage("dashboard", {
+initShellPage({
   requireAuth: true,
   onAuthResolved: async (user) => {
     if (!user) {

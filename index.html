@@ -14,45 +14,7 @@
 </head>
 <body data-page="home">
 
-  <!-- Top Navigation Bar -->
-  <header class="np-topbar">
-    <div class="np-topbar-inner">
-      <div class="np-topbar-left">
-        <a class="np-logo" href="./index.html">
-          <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-          <span>NotePilot</span>
-        </a>
-        <nav class="np-nav">
-          <a class="np-nav-link is-active" href="./index.html">Notes</a>
-          <a class="np-nav-link" href="#browse-section">Library</a>
-          <a class="np-nav-link" href="#semester-section">Semesters</a>
-          <a class="np-nav-link" href="./upload.html">Upload</a>
-        </nav>
-      </div>
-      <div class="np-topbar-right">
-        <button class="np-search-trigger" type="button" id="searchTrigger">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <span>Search notes...</span>
-          <kbd>⌘K</kbd>
-        </button>
-        <button class="np-icon-btn" type="button" data-theme-toggle aria-label="Dark mode" aria-pressed="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-        </button>
-        <a id="userAvatarLink" class="np-avatar-btn" href="./login.html" aria-label="Account">
-          <svg id="userAvatarFallback" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          <span id="userAvatarInitials" class="np-avatar-initials hidden"></span>
-        </a>
-        <button id="mobileMenuBtn" class="np-icon-btn np-mobile-menu-btn" type="button" aria-label="Open menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Hidden shell containers the JS expects -->
-  <aside id="sidebarShell" class="hidden"></aside>
-  <div id="topbarShell" class="hidden"></div>
-
+  <header class="np-topbar" id="siteHeader"></header>
   <!-- Main Content -->
   <div class="np-layout">
     <main class="np-main">
@@ -174,38 +136,6 @@
     </main>
 
   </div>
-
-  <!-- Search Modal (Cmd+K) -->
-  <div class="np-search-modal" id="searchModal">
-    <div class="np-search-modal-backdrop" id="searchModalBackdrop"></div>
-    <div class="np-search-modal-content">
-      <div class="np-search-modal-input-wrap">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="cmdkInput" type="search" placeholder="Search notes, subjects, semesters...">
-        <kbd>ESC</kbd>
-      </div>
-    </div>
-  </div>
-
-  <!-- Mobile nav drawer -->
-  <div class="np-mobile-drawer-backdrop" id="mobileDrawerBackdrop"></div>
-  <nav class="np-mobile-drawer" id="mobileDrawer">
-    <div class="np-mobile-drawer-header">
-      <span class="np-logo">
-        <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-        <span>NotePilot</span>
-      </span>
-      <button class="np-icon-btn" type="button" id="mobileDrawerClose" aria-label="Close menu">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-    <a class="np-mobile-nav-link is-active" href="./index.html">Notes</a>
-    <a class="np-mobile-nav-link" href="#browse-section">Library</a>
-    <a class="np-mobile-nav-link" href="#semester-section">Semesters</a>
-    <a class="np-mobile-nav-link" href="./upload.html">Upload</a>
-    <a class="np-mobile-nav-link" href="./dashboard.html">Dashboard</a>
-    <a class="np-mobile-nav-link" href="./login.html" id="mobileAuthLink">Login</a>
-  </nav>
 
   <script type="module" src="./js/main.js"></script>
 </body>

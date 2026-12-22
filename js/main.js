@@ -33,15 +33,7 @@ const elements = {
   heroContributorsCount: qs("#heroContributorsCount"),
   heroSavedCount: qs("#heroSavedCount"),
   trendingSidebar: qs("#trendingSidebar"),
-  trendingGrid: qs("#trendingGrid"),
-  searchTrigger: qs("#searchTrigger"),
-  searchModal: qs("#searchModal"),
-  searchModalBackdrop: qs("#searchModalBackdrop"),
-  cmdkInput: qs("#cmdkInput"),
-  mobileMenuBtn: qs("#mobileMenuBtn"),
-  mobileDrawer: qs("#mobileDrawer"),
-  mobileDrawerBackdrop: qs("#mobileDrawerBackdrop"),
-  mobileDrawerClose: qs("#mobileDrawerClose")
+  trendingGrid: qs("#trendingGrid")
 };
 
 const libraryLimit = 30;
@@ -330,61 +322,6 @@ async function loadHome() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Search Modal (Cmd+K)                                               */
-/* ------------------------------------------------------------------ */
-function openSearchModal() {
-  elements.searchModal?.classList.add("is-open");
-  elements.cmdkInput?.focus();
-}
-
-function closeSearchModal() {
-  elements.searchModal?.classList.remove("is-open");
-}
-
-elements.searchTrigger?.addEventListener("click", openSearchModal);
-elements.searchModalBackdrop?.addEventListener("click", closeSearchModal);
-
-document.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-    e.preventDefault();
-    openSearchModal();
-  }
-  if (e.key === "Escape") {
-    closeSearchModal();
-    closeMobileDrawer();
-  }
-});
-
-elements.cmdkInput?.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    closeSearchModal();
-    if (elements.searchInput) {
-      elements.searchInput.value = elements.cmdkInput.value;
-      elements.browseForm?.dispatchEvent(new Event("submit"));
-      qs("#browse-section")?.scrollIntoView();
-    }
-  }
-});
-
-/* ------------------------------------------------------------------ */
-/*  Mobile Drawer                                                      */
-/* ------------------------------------------------------------------ */
-function openMobileDrawer() {
-  elements.mobileDrawer?.classList.add("is-open");
-  elements.mobileDrawerBackdrop?.classList.add("is-visible");
-}
-
-function closeMobileDrawer() {
-  elements.mobileDrawer?.classList.remove("is-open");
-  elements.mobileDrawerBackdrop?.classList.remove("is-visible");
-}
-
-elements.mobileMenuBtn?.addEventListener("click", openMobileDrawer);
-elements.mobileDrawerClose?.addEventListener("click", closeMobileDrawer);
-elements.mobileDrawerBackdrop?.addEventListener("click", closeMobileDrawer);
-
-/* ------------------------------------------------------------------ */
 /*  Semester navigation                                                */
 /* ------------------------------------------------------------------ */
 populateCommonSelects();
@@ -433,34 +370,13 @@ elements.browseForm?.addEventListener("submit", async (event) => {
 /* ------------------------------------------------------------------ */
 /*  Init                                                               */
 /* ------------------------------------------------------------------ */
-initShellPage("home", {
-  onAuthResolved: async (user) => {
-
-
-    // Update auth UI in topbar
-    const avatarLink = qs("#userAvatarLink");
-    const avatarFallback = qs("#userAvatarFallback");
-    const avatarInitials = qs("#userAvatarInitials");
-    const mobileAuthLink = qs("#mobileAuthLink");
-
-    if (user) {
-      if (avatarLink) avatarLink.href = "./dashboard.html";
-      if (avatarFallback) avatarFallback.classList.add("hidden");
-      if (avatarInitials) {
-        avatarInitials.classList.remove("hidden");
-        const initials = (user.displayName || "S")
-          .split(/\s+/)
-          .slice(0, 2)
-          .map(w => w[0]?.toUpperCase())
-          .join("") || "NP";
-        avatarInitials.textContent = initials;
-      }
-      if (mobileAuthLink) {
-        mobileAuthLink.textContent = "Dashboard";
-        mobileAuthLink.href = "./dashboard.html";
-      }
+initShellPage({
+  onAuthResolved: async () => {
+    const query = new URLSearchParams(location.search).get("q");
+    if (query) {
+      elements.searchInput.value = query;
+      elements.browseForm.requestSubmit();
     }
-
     try {
       await loadHome();
     } catch (error) {

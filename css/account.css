@@ -7,19 +7,13 @@
 :root[data-theme="dark"] {
   --wash: linear-gradient(115deg,#142338,#1d3765 65%,#383365);
 }
-.np-logo svg, .browse-link { color: var(--primary); }
-.account-bar nav, .account-tools, .login-header, .collection-head, .identity, .preview-meta, .publish {
+.browse-link { color: var(--primary); }
+.collection-head, .identity, .preview-meta, .publish {
   display: flex;
   align-items: center;
   gap: .65rem;
 }
-.login-header, .collection-head, .preview-meta { justify-content: space-between; }
-.account-bar nav a, .sign-out { padding: .6rem 1rem; border-radius: 2rem; font-weight: 500; }
-.account-bar nav a:hover, .sign-out:hover { background: var(--bg-hover); }
-.account-bar nav [aria-current] { color: var(--primary); background: var(--accent-fill); }
-.theme-toggle { border-radius: 50%; background: var(--bg-elevated); }
-.theme-toggle::before { font-size: 1.25rem; }
-.workspace { width: min(1100px, 92%); margin: 2rem auto 5rem; }
+.collection-head, .preview-meta { justify-content: space-between; }
 .workspace h1, .auth-intro h1 { font-size: clamp(1.8rem,3vw,2.45rem); letter-spacing: -.045em; }
 .workspace h2 { font-size: 1.45rem; letter-spacing: -.035em; }
 .input-group { min-width: 0; gap: .45rem; }
@@ -82,12 +76,12 @@
 .progress-bar { background: var(--primary); }
 
 /* Sign in */
-body[data-page=login] {
+body[data-page=login] .sign-in {
   background: radial-gradient(ellipse at 22% 16%, #519aff30, transparent 54%),
               radial-gradient(ellipse at 85% 76%, #906aff29, transparent 52%), var(--bg);
 }
 .login-header { padding: 1.2rem 4%; }
-.sign-in { display: grid; place-items: center; min-height: calc(100svh - 80px); padding: 0 1rem 2rem; }
+.sign-in { display: grid; place-items: center; min-height: calc(100svh - 67px); padding: 2rem 1rem; }
 .auth-panel { width: min(100%, 454px); padding: 1.5rem 2.3rem; border-radius: 30px; box-shadow: 0 22px 65px #172a6014; }
 .login-art { width: 125px; margin: 0 auto; }
 .auth-intro { text-align: center; margin: .4rem 0 1.35rem; }
@@ -104,10 +98,6 @@ body[data-page=login] {
   .welcome { padding-left: 1.75rem; }
 }
 @media (max-width: 740px) {
-  .account-bar .np-topbar-inner { height: auto; flex-wrap: wrap; gap: .4rem; padding: .7rem 4%; }
-  .account-bar nav { order: 3; width: 100%; justify-content: space-between; gap: 0; }
-  .account-bar nav a, .sign-out { padding: .55rem .75rem; }
-  .workspace { margin-top: 1.2rem; }
   .welcome { padding: 1.5rem; }
   .welcome img { display: none; }
   .identity .profile-avatar { width: 48px; height: 48px; font-size: 1rem; }
