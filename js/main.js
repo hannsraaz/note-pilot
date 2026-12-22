@@ -186,7 +186,7 @@ function updateHeroStats(allNotes, trendingNotes) {
 /* ------------------------------------------------------------------ */
 function renderHomeFallback(message) {
   renderRecentList(elements.recentGrid, []);
-  renderNotesGrid(elements.notesGrid, [], {
+  if (!browseRequest) renderNotesGrid(elements.notesGrid, [], {
     emptyTitle: "Couldn’t load the library",
     emptyText: message
   });
@@ -197,25 +197,109 @@ function renderHomeFallback(message) {
 /*  Browse (Search)                                                    */
 /* ------------------------------------------------------------------ */
 let browseRequest = 0;
-async function loadBrowseResults() {
-  const request = ++browseRequest;
-  renderSkeletons(elements.notesGrid, 6);
+let semesterLibrary = null;
+let selectedSubject = null;
+const subjectPanel = qs("#subjectPanel");
+const subjectChoices = qs("#subjectChoices");
+const subjectSummary = qs("#subjectSummary");
 
-  const notes = await fetchBrowseNotes({
-    search: elements.searchInput.value,
-    semester: elements.semesterFilter.value,
-    category: elements.categoryFilter.value,
-    limitCount: libraryLimit
+function subjectName(note) {
+  return note.subject?.trim().replace(/\s+/g, " ") || "Uncategorized";
+}
+
+function renderSubjects(semester, notes) {
+  const subjects = new Map();
+  for (const note of notes) {
+    const name = subjectName(note);
+    const key = name.toLowerCase();
+    if (!subjects.has(key)) subjects.set(key, { key, name, count: 0 });
+    subjects.get(key).count++;
+  }
+
+  const choices = [...subjects.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true })
+  );
+  choices.unshift({ key: null, name: "All subjects", count: notes.length });
+  qs("#subjectHeading").textContent = semester + " subjects";
+  subjectChoices.replaceChildren();
+  for (const { key, name, count } of choices) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(key === null));
+    const badge = document.createElement("span");
+    badge.textContent = count;
+    button.append(name, " ", badge);
+    button.addEventListener("click", () => {
+      selectedSubject = key === null ? null : { key, name };
+      for (const other of subjectChoices.children) {
+        other.setAttribute("aria-pressed", String(other === button));
+      }
+      elements.searchInput.value = "";
+      elements.categoryFilter.value = "all";
+      renderSemesterNotes();
+    });
+    subjectChoices.append(button);
+  }
+  subjectPanel.hidden = !notes.length;
+}
+
+function renderSemesterNotes() {
+  const { semester, notes } = semesterLibrary;
+  const search = elements.searchInput.value.trim().toLowerCase();
+  const category = elements.categoryFilter.value;
+  const matches = notes.filter(note => {
+    if (selectedSubject && subjectName(note).toLowerCase() !== selectedSubject.key) return false;
+    if (category !== "all" && note.category !== category) return false;
+    return !search || [note.title, note.subject, note.description, note.category, note.semester,
+      note.tags?.join(" "), note.searchText].join(" ").toLowerCase().includes(search);
   });
-
-  if (request !== browseRequest) return;
-  renderNotesGrid(elements.notesGrid, notes, {
-    emptyTitle: "No matching notes yet",
-    emptyText: "Try a broader keyword or remove a filter to explore more uploads.",
+  subjectSummary.textContent = (selectedSubject?.name || "All subjects") + " · " +
+    matches.length + (matches.length === 1 ? " note" : " notes");
+  subjectSummary.hidden = !notes.length;
+  renderNotesGrid(elements.notesGrid, matches, {
+    emptyTitle: notes.length ? "No matching notes" : "No notes in " + semester + " yet",
+    emptyText: notes.length ? "Try another search or category." : "Subjects appear here when students upload notes.",
     actionsBuilder: defaultActions
   });
+}
 
-  return notes;
+async function loadBrowseResults() {
+  const request = ++browseRequest;
+  const semester = elements.semesterFilter.value;
+  if (semesterLibrary?.semester === semester) {
+    renderSemesterNotes();
+    return;
+  }
+  semesterLibrary = null;
+  selectedSubject = null;
+  subjectPanel.hidden = subjectSummary.hidden = true;
+  renderSkeletons(elements.notesGrid, 6);
+  try {
+    const notes = await fetchBrowseNotes(semester === "all" ? {
+      search: elements.searchInput.value,
+      category: elements.categoryFilter.value,
+      limitCount: libraryLimit
+    } : { semester, limitCount: "all" });
+    if (request !== browseRequest) return;
+    if (semester !== "all") {
+      semesterLibrary = { semester, notes };
+      renderSubjects(semester, notes);
+      renderSemesterNotes();
+      return;
+    }
+    renderNotesGrid(elements.notesGrid, notes, {
+      emptyTitle: "No matching notes yet",
+      emptyText: "Try another search or category.",
+      actionsBuilder: defaultActions
+    });
+  } catch (error) {
+    if (request !== browseRequest) return;
+    renderNotesGrid(elements.notesGrid, [], {
+      emptyTitle: "Couldn’t load notes",
+      emptyText: "Select Search to try again."
+    });
+    showToast(error.message, "error");
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -223,7 +307,7 @@ async function loadBrowseResults() {
 /* ------------------------------------------------------------------ */
 async function loadHome() {
   renderListSkeletons(elements.recentGrid, 4);
-  renderSkeletons(elements.notesGrid, 6);
+  if (!browseRequest) renderSkeletons(elements.notesGrid, 6);
   renderListSkeletons(elements.trendingSidebar, 3);
 
   const [trendingNotes, recentNotes, browseNotes] = await Promise.all([
@@ -331,6 +415,7 @@ document.querySelectorAll(".np-semester-card, .np-view-all").forEach((link) => {
   link.addEventListener("click", () => {
     elements.searchInput.value = "";
     elements.categoryFilter.value = "all";
+    semesterLibrary = null;
     elements.semesterFilter.value = link.dataset.semester || "all";
     syncSemesterSelection();
     elements.browseForm.requestSubmit();
@@ -342,11 +427,7 @@ document.querySelectorAll(".np-semester-card, .np-view-all").forEach((link) => {
 /* ------------------------------------------------------------------ */
 elements.browseForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
-  try {
-    await loadBrowseResults();
-  } catch (error) {
-    showToast(error.message, "error");
-  }
+  await loadBrowseResults();
 });
 
 /* ------------------------------------------------------------------ */

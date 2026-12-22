@@ -330,12 +330,20 @@ export async function getUserProfile(uid, env, idToken) {
 
 export async function listAllNotes(env) {
   const base = getFirestoreBase(env);
-  const url = `${base}/notes?pageSize=100&key=${env.FIREBASE_API_KEY}`;
-  const res = await fetch(url);
-  if (!res.ok) return [];
-  const data = await res.json();
-  const docs = data.documents || [];
-  return docs.map(fromFirestoreDoc).filter(Boolean);
+  const url = new URL(`${base}/notes`);
+  url.searchParams.set("pageSize", "100");
+  url.searchParams.set("key", env.FIREBASE_API_KEY);
+  const notes = [];
+  let pageToken;
+  do {
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const res = await fetch(url.toString());
+    if (!res.ok) throw new Error("Could not load the note library.");
+    const data = await res.json();
+    notes.push(...(data.documents || []).map(fromFirestoreDoc).filter(Boolean));
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+  return notes;
 }
 
 export async function queryNotes({ filter, semester, category, search, limit = 30, uploaderId }, env) {

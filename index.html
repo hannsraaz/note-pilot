@@ -145,6 +145,10 @@
         <div class="np-section-header">
           <h2>Note library</h2>
         </div>
+        <div id="subjectPanel" hidden>
+          <h3 id="subjectHeading"></h3>
+          <div id="subjectChoices" role="group" aria-labelledby="subjectHeading"></div>
+        </div>
         <form id="browseForm" class="np-search-bar-inline">
           <div class="np-search-input-wrap">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -158,6 +162,7 @@
           </select>
           <button class="np-btn np-btn-primary" type="submit">Search</button>
         </form>
+        <p id="subjectSummary" role="status" hidden></p>
         <div class="np-notes-grid" id="notesGrid">
           <!-- JS fills this -->
         </div>

@@ -69,3 +69,31 @@ test('profile sync uses field masks to preserve unrelated data', async () => {
     assert.ok(!patch.searchParams.getAll('updateMask.fieldPaths').includes('preferences'));
   } finally { globalThis.fetch = original; }
 });
+
+test('a complete semester includes older notes across Firestore pages and excludes other semesters', async (t) => {
+  const document = (i, semester) => ({
+    name: 'notes/' + i,
+    fields: { semester: { stringValue: semester }, subject: { stringValue: 'Math' } }
+  });
+  t.mock.method(globalThis, 'fetch', async url => {
+    const token = new URL(url).searchParams.get('pageToken');
+    if (token) {
+      assert.equal(token, 'next+/=');
+      return Response.json({ documents: [document(100, 'Semester 8'), document(101, 'Semester 7')] });
+    }
+    return Response.json({
+      documents: Array.from({length: 100}, (_, i) => document(i, 'Semester 8')),
+      nextPageToken: 'next+/='
+    });
+  });
+  const read = async query => {
+    const response = await worker.fetch(new Request('https://api.test/api/notes?' + query), env, {});
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const notes = await read('semester=Semester+8&limit=all');
+  assert.equal(notes.length, 101);
+  assert.ok(notes.some(note => note.id === '100'));
+  assert.ok(notes.every(note => note.semester === 'Semester 8'));
+  assert.equal((await read('semester=Semester+8')).length, 30);
+});

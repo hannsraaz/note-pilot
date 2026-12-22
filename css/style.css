@@ -728,6 +728,38 @@ html[data-theme="dark"] .np-trending-badge {
   text-align: left;
 }
 
+/* Subject choices within the selected semester */
+#subjectPanel {
+  padding: 1.15rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+#subjectHeading { font-size: 1.05rem; letter-spacing: -.02em; }
+#subjectChoices { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .9rem; }
+#subjectChoices button {
+  max-width: 100%;
+  min-height: 44px;
+  padding: .55rem .95rem;
+  background: var(--bg-hover);
+  border-radius: var(--radius-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  transition: background var(--transition), transform var(--transition);
+}
+#subjectChoices button:hover { background: var(--bg-active); }
+#subjectChoices button:active { transform: scale(.97); }
+#subjectChoices button[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); }
+#subjectChoices span {
+  display: inline-block;
+  margin-left: .3rem;
+  padding: .08rem .45rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: .8rem;
+}
+#subjectSummary { font-weight: 600; overflow-wrap: anywhere; }
+
 /* --- Search Inline Bar --- */
 .np-search-bar-inline {
   display: grid;

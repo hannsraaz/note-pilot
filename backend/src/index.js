@@ -224,7 +224,10 @@ export default {
         const semester = url.searchParams.get("semester") || "";
         const category = url.searchParams.get("category") || "";
         const search = url.searchParams.get("search") || "";
-        const limit = parseInt(url.searchParams.get("limit") || "30", 10);
+        const requestedLimit = url.searchParams.get("limit");
+        const limit = semester && semester !== "all" && requestedLimit === "all"
+          ? Infinity
+          : parseInt(requestedLimit || "30", 10);
         const uploaderId = url.searchParams.get("uploaderId") || "";
 
         const notes = await queryNotes({ filter, semester, category, search, limit, uploaderId }, env);
