@@ -56,7 +56,7 @@ export function initTheme() {
 function updateThemeButtons(theme) {
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
     button.setAttribute("title", `Current theme: ${theme}`);
-    button.setAttribute("aria-label", `Current theme: ${theme}`);
+    button.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} mode`);
   });
 }
 
@@ -131,7 +131,7 @@ export function renderShell(activeKey) {
     topbarHost.innerHTML = `
       <div class="topbar">
         <div class="topbar-left">
-          <button id="mobileNavButton" class="mobile-nav-button" type="button" aria-label="Open navigation">|||</button>
+          <button id="mobileNavButton" class="mobile-nav-button" type="button" aria-label="Open navigation">☰</button>
         </div>
         <div class="topbar-right">
           <div class="topbar-actions">
@@ -139,7 +139,7 @@ export function renderShell(activeKey) {
             <a id="authCtaPrimary" class="button button-secondary" href="./login.html">Login</a>
             <button id="authCtaSecondary" class="button button-ghost hidden" type="button" data-auth-action="logout">Logout</button>
           </div>
-          <a id="userPill" class="user-pill hidden" href="./dashboard.html">
+          <a id="userPill" aria-label="Dashboard" class="user-pill hidden" href="./dashboard.html">
             <div id="shellUserAvatar" class="profile-avatar"></div>
             <div class="user-pill-copy">
               <strong id="shellUserName">Guest</strong>

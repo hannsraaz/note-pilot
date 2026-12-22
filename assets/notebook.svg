@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340">
+ <defs>
+  <linearGradient id="cover" x2=".9" y2="1">
+   <stop stop-color="#82ccff"/><stop offset=".44" stop-color="#418aff"/><stop offset="1" stop-color="#2054df"/>
+  </linearGradient>
+  <linearGradient id="metal" x2="0" y2="1">
+   <stop stop-color="#8592aa"/><stop offset=".3" stop-color="#fff"/><stop offset=".65" stop-color="#dce3ef"/><stop offset="1" stop-color="#73809c"/>
+  </linearGradient>
+  <linearGradient id="pencil">
+   <stop stop-color="#bfc9e1"/><stop offset=".37" stop-color="white"/><stop offset=".67" stop-color="#f4f7ff"/><stop offset="1" stop-color="#98a4c7"/>
+  </linearGradient>
+  <filter id="shadow" x="-60%" y="-50%" width="240%" height="230%">
+   <feDropShadow dx="5" dy="16" stdDeviation="13" flood-color="#14398b" flood-opacity=".29"/>
+  </filter>
+  <g id="ring">
+   <circle cx="17" r="6" fill="#1749ac"/>
+   <rect x="-12" y="-4" width="32" height="9" rx="4.5" fill="url(#metal)"/>
+  </g>
+  <path id="star" d="M0 -17Q1 -1 15 0Q1 1 0 17Q-1 1 -15 0Q-1 -1 0 -17" fill="#fff"/>
+ </defs>
+ <path d="M38 241C-38 196 389 47 447 101S74 304 38 241Z" fill="none" stroke="#fff" stroke-width="2" opacity=".68"/>
+ <use href="#star" transform="translate(73 89) scale(1.25)"/>
+ <use href="#star" transform="translate(402 214) scale(.9)"/>
+ <use href="#star" transform="translate(94 269) scale(.65)"/>
+ <g transform="translate(124 70) rotate(-14 100 110) skewX(-5)" filter="url(#shadow)">
+  <rect x="1" y="8" width="199" height="226" rx="17" fill="#1643ad"/>
+  <rect x="3" y="5" width="193" height="224" rx="14" fill="#d3e1f8"/>
+  <rect x="2" width="194" height="225" rx="14" fill="white"/>
+  <rect y="-8" width="198" height="226" rx="16" fill="#1b53d8"/>
+  <rect y="-11" width="198" height="226" rx="16" fill="url(#cover)" stroke="#9edaff" stroke-width="1.5"/>
+  <path d="M34 -10V214" stroke="#3065bb" opacity=".35"/>
+  <path d="M36 -10V214" stroke="white" opacity=".25"/>
+  <use href="#ring" y="14"/><use href="#ring" y="39"/><use href="#ring" y="64"/><use href="#ring" y="89"/>
+  <use href="#ring" y="114"/><use href="#ring" y="139"/><use href="#ring" y="164"/><use href="#ring" y="189"/>
+  <g fill="none" stroke="white" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+   <path d="M114 69L147 85 114 101 81 85Z M81 102L114 118 147 102 M81 119L114 135 147 119"/>
+  </g>
+ </g>
+ <g transform="translate(388 48) rotate(27)" filter="url(#shadow)">
+  <rect x="-11" width="22" height="235" rx="11" fill="url(#pencil)"/>
+  <path d="M-11 224L-2 255Q0 259 2 255L11 224" fill="url(#pencil)"/>
+  <path d="M-11 26H11" stroke="url(#metal)" stroke-width="6"/>
+  <path d="M-3 251L0 258 3 251" fill="#606f89"/>
+ </g>
+</svg>

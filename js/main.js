@@ -17,7 +17,7 @@ import {
   truncate,
   qs
 } from "./modules/utils.js";
-import { initTheme, toggleTheme } from "./modules/ui.js";
+import { SEMESTERS } from "./modules/constants.js";
 
 /* ------------------------------------------------------------------ */
 /*  Element References                                                 */
@@ -44,7 +44,7 @@ const elements = {
   mobileDrawerClose: qs("#mobileDrawerClose")
 };
 
-let currentUser = null;
+const libraryLimit = 30;
 
 /* ------------------------------------------------------------------ */
 /*  Relative Time Formatter                                            */
@@ -99,9 +99,7 @@ function renderRecentList(container, notes) {
           ${fileLinks.openUrl ? `<button class="np-icon-btn" type="button" aria-label="Download" onclick="event.preventDefault(); event.stopPropagation(); window.open('${escapeHtml(fileLinks.openUrl)}','_blank');">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>` : ""}
-          <button class="np-icon-btn" type="button" aria-label="More" onclick="event.preventDefault(); event.stopPropagation();">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
-          </button>
+
         </div>
       </a>`;
   }).join("");
@@ -149,13 +147,15 @@ function updateSemesterCounts(notes) {
     if (sem) counts[sem] = (counts[sem] || 0) + 1;
   });
 
-  for (let i = 1; i <= 8; i++) {
-    const el = qs(`#sem${i}Count`);
-    if (el) {
-      const count = counts[`Semester ${i}`] || 0;
-      el.textContent = `${count} note${count !== 1 ? "s" : ""}`;
+  document.querySelectorAll(".np-semester-card").forEach((card) => {
+    // A full page can omit older uploads. Never show a partial total as exact.
+    if (notes.length === libraryLimit) {
+      card.querySelector("span").textContent = "Browse notes";
+      return;
     }
-  }
+    const count = counts[card.dataset.semester] || 0;
+    card.querySelector("span").textContent = count + (count === 1 ? " note" : " notes");
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -170,8 +170,11 @@ function defaultActions(note) {
 }
 
 function updateHeroStats(allNotes, trendingNotes) {
+  if (allNotes.length === libraryLimit) {
+    qs("#overviewTitle").textContent = "Latest 30 uploads";
+  }
   const contributorCount = new Set(allNotes.map((n) => n.uploaderId).filter(Boolean)).size;
-  const savedCount = allNotes.reduce((sum, n) => sum + Number(n.bookmarkCount || n.downloadCount || 0), 0);
+  const savedCount = allNotes.reduce((sum, n) => sum + Number(n.downloadCount || 0), 0);
 
   if (elements.heroNotesCount) elements.heroNotesCount.textContent = formatNumber(allNotes.length);
   if (elements.heroContributorsCount) elements.heroContributorsCount.textContent = formatNumber(contributorCount);
@@ -184,7 +187,7 @@ function updateHeroStats(allNotes, trendingNotes) {
 function renderHomeFallback(message) {
   renderRecentList(elements.recentGrid, []);
   renderNotesGrid(elements.notesGrid, [], {
-    emptyTitle: "Connect Firebase to load the library",
+    emptyTitle: "Couldn’t load the library",
     emptyText: message
   });
   renderTrendingSidebar(elements.trendingSidebar, []);
@@ -193,16 +196,19 @@ function renderHomeFallback(message) {
 /* ------------------------------------------------------------------ */
 /*  Browse (Search)                                                    */
 /* ------------------------------------------------------------------ */
+let browseRequest = 0;
 async function loadBrowseResults() {
+  const request = ++browseRequest;
   renderSkeletons(elements.notesGrid, 6);
 
   const notes = await fetchBrowseNotes({
     search: elements.searchInput.value,
     semester: elements.semesterFilter.value,
     category: elements.categoryFilter.value,
-    limitCount: 30
+    limitCount: libraryLimit
   });
 
+  if (request !== browseRequest) return;
   renderNotesGrid(elements.notesGrid, notes, {
     emptyTitle: "No matching notes yet",
     emptyText: "Try a broader keyword or remove a filter to explore more uploads.",
@@ -223,15 +229,15 @@ async function loadHome() {
   const [trendingNotes, recentNotes, browseNotes] = await Promise.all([
     fetchTrendingNotes(5),
     fetchRecentNotes(6),
-    fetchBrowseNotes({ limitCount: 30 })
+    fetchBrowseNotes({ limitCount: libraryLimit })
   ]);
 
   renderRecentList(elements.recentGrid, recentNotes);
   renderTrendingSidebar(elements.trendingSidebar, trendingNotes);
 
-  renderNotesGrid(elements.notesGrid, browseNotes, {
+  if (!browseRequest) renderNotesGrid(elements.notesGrid, browseNotes, {
     emptyTitle: "No notes in the library yet",
-    emptyText: "Create the first upload to seed your campus note hub.",
+    emptyText: "Share your first PDF to get started.",
     actionsBuilder: defaultActions
   });
 
@@ -272,7 +278,7 @@ elements.cmdkInput?.addEventListener("keydown", (e) => {
     if (elements.searchInput) {
       elements.searchInput.value = elements.cmdkInput.value;
       elements.browseForm?.dispatchEvent(new Event("submit"));
-      qs("#browse-section")?.scrollIntoView({ behavior: "smooth" });
+      qs("#browse-section")?.scrollIntoView();
     }
   }
 });
@@ -295,28 +301,39 @@ elements.mobileDrawerClose?.addEventListener("click", closeMobileDrawer);
 elements.mobileDrawerBackdrop?.addEventListener("click", closeMobileDrawer);
 
 /* ------------------------------------------------------------------ */
-/*  Theme Toggle                                                       */
+/*  Semester navigation                                                */
 /* ------------------------------------------------------------------ */
-document.addEventListener("click", (e) => {
-  if (e.target.closest("[data-theme-toggle]")) {
-    toggleTheme();
+populateCommonSelects();
+const semesterRow = qs("#semesterRow");
+semesterRow.innerHTML = SEMESTERS.map((semester, index) => `
+  <a class="np-semester-card" href="#browse-section" data-semester="${semester}">
+    <i aria-hidden="true"></i>
+    <strong>${semester}</strong>
+    <span id="sem${index + 1}Count">—</span>
+  </a>
+`).join("");
+
+function syncSemesterSelection() {
+  for (const card of semesterRow.children) {
+    const selected = card.dataset.semester === elements.semesterFilter.value;
+    card.classList.toggle("is-active", selected);
+    if (selected) card.setAttribute("aria-current", "true");
+    else card.removeAttribute("aria-current");
   }
+}
+
+elements.semesterFilter.addEventListener("change", () => {
+  syncSemesterSelection();
+  elements.browseForm.requestSubmit();
 });
 
-/* ------------------------------------------------------------------ */
-/*  Semester Card Click → Set Filter                                   */
-/* ------------------------------------------------------------------ */
-document.querySelectorAll(".np-semester-card").forEach((card) => {
-  card.addEventListener("click", (e) => {
-    e.preventDefault();
-    const semester = card.dataset.semester;
-    if (elements.semesterFilter && semester) {
-      elements.semesterFilter.value = semester;
-      document.querySelectorAll(".np-semester-card").forEach(c => c.classList.remove("is-active"));
-      card.classList.add("is-active");
-      loadBrowseResults().catch(() => {});
-      qs("#browse-section")?.scrollIntoView({ behavior: "smooth" });
-    }
+document.querySelectorAll(".np-semester-card, .np-view-all").forEach((link) => {
+  link.addEventListener("click", () => {
+    elements.searchInput.value = "";
+    elements.categoryFilter.value = "all";
+    elements.semesterFilter.value = link.dataset.semester || "all";
+    syncSemesterSelection();
+    elements.browseForm.requestSubmit();
   });
 });
 
@@ -337,9 +354,7 @@ elements.browseForm?.addEventListener("submit", async (event) => {
 /* ------------------------------------------------------------------ */
 initShellPage("home", {
   onAuthResolved: async (user) => {
-    currentUser = user;
-    void currentUser;
-    populateCommonSelects();
+
 
     // Update auth UI in topbar
     const avatarLink = qs("#userAvatarLink");

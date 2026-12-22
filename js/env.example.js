@@ -15,6 +15,6 @@ window.APP_CONFIG = {
   app: {
     name: "NotePilot",
     supportEmail: "support@example.com",
-    defaultTheme: "dark"
+    defaultTheme: "light"
   }
 };
