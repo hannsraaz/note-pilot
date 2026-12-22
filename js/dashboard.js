@@ -13,7 +13,7 @@ import {
   populateCommonSelects,
   renderNotesGrid
 } from "./modules/ui.js";
-import { formatDate, formatNumber, getProviderLabel, parseTags, qs } from "./modules/utils.js";
+import { formatNumber, parseTags, qs } from "./modules/utils.js";
 
 const uploadsGrid = qs("#uploadsGrid");
 const savedGrid = qs("#savedGrid");
@@ -26,12 +26,8 @@ let activeUser = null;
 let uploadsCache = [];
 
 function updateProfileCard(user, profile) {
-  const joinedLabel = profile?.createdAt ? formatDate(profile.createdAt) : "Recently";
   qs("#profileName").textContent = user.displayName || profile?.displayName || "Student Dashboard";
   qs("#profileEmail").textContent = user.email || profile?.email || "No email available";
-  qs("#profileProvider").textContent = getProviderLabel(user);
-  qs("#profileJoined").textContent = joinedLabel;
-  qs("#profileTheme").textContent = (document.documentElement.getAttribute("data-theme") || "dark").replace(/^./, (match) => match.toUpperCase());
   paintAvatar(qs("#profileAvatar"), {
     name: user.displayName || profile?.displayName || "Student",
     photoURL: user.photoURL || profile?.photoURL
@@ -50,7 +46,7 @@ function updateStats(uploads, savedNotes) {
 
 function uploadActions(note) {
   return [
-    { label: "View Details", href: `./note.html?id=${note.id}`, variant: "button-primary" },
+    { label: "Open", href: `./note.html?id=${note.id}`, variant: "button-primary" },
     { label: "Edit", action: "edit", noteId: note.id, variant: "button-secondary" },
     { label: "Delete", action: "delete", noteId: note.id, variant: "button-ghost" }
   ];
@@ -58,8 +54,8 @@ function uploadActions(note) {
 
 function savedActions(note) {
   return [
-    { label: "View Details", href: `./note.html?id=${note.id}`, variant: "button-primary" },
-    { label: "Remove Save", action: "unsave", noteId: note.id, variant: "button-secondary" }
+    { label: "Open", href: `./note.html?id=${note.id}`, variant: "button-primary" },
+    { label: "Unsave", action: "unsave", noteId: note.id, variant: "button-secondary" }
   ];
 }
 
@@ -92,7 +88,7 @@ async function loadDashboard(user) {
   updateStats(uploads, savedNotes);
 
   renderNotesGrid(uploadsGrid, uploads, {
-    emptyTitle: "You have not uploaded anything yet",
+    emptyTitle: "No uploads yet",
     emptyText: "Publish your first PDF note to start building your collection.",
     actionsBuilder: uploadActions
   });
@@ -134,8 +130,8 @@ qs("#uploadsGrid")?.addEventListener("click", async (event) => {
 
       try {
         await deletePdfFromStorage(note.storagePath, note.storageProvider);
-      } catch (storageError) {
-        showToast(`${storageError.message} The Firestore note will still be removed.`, "error");
+      } catch {
+        showToast("The PDF could not be deleted. It may still be accessible by link after the note is removed.", "error");
       }
 
       await deleteNoteRecord(note.id, activeUser.uid);
@@ -209,9 +205,16 @@ editModal?.addEventListener("click", (event) => {
   }
 });
 
-document.addEventListener("themechange", () => {
-  qs("#profileTheme").textContent = (document.documentElement.getAttribute("data-theme") || "dark").replace(/^./, (match) => match.toUpperCase());
-});
+const collections = document.querySelectorAll(".segments button");
+for (const choice of collections) {
+  choice.addEventListener("click", () => {
+    for (const button of collections) {
+      const selected = choice === button;
+      button.setAttribute("aria-pressed", String(selected));
+      document.getElementById(button.getAttribute("aria-controls")).hidden = !selected;
+    }
+  });
+}
 
 initShellPage("dashboard", {
   requireAuth: true,

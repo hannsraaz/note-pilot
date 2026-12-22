@@ -36,13 +36,14 @@ function showAuthTab(tab) {
   signupForm.classList.toggle("is-visible", !isLogin);
 
   qsa("[data-auth-tab]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.authTab === tab));
     button.classList.toggle("is-active", button.dataset.authTab === tab);
   });
 
-  heading.textContent = isLogin ? "Login to your account" : "Create your NotePilot account";
+  heading.textContent = isLogin ? "Welcome back" : "Create your account";
   subheading.textContent = isLogin
-    ? "Continue to your dashboard, saved notes, and uploads."
-    : "Create a profile to start sharing and saving notes.";
+    ? "Sign in to access your notes."
+    : "Save and share your study notes.";
 }
 
 qsa("[data-auth-tab]").forEach((button) => {
@@ -53,7 +54,6 @@ googleButton?.addEventListener("click", async () => {
   try {
     setLoading(true, "Signing you in with Google...");
     await signInWithGoogle();
-    window.location.href = getRedirectTarget();
   } catch (error) {
     showToast(error.message, "error");
   } finally {
@@ -72,7 +72,6 @@ loginForm?.addEventListener("submit", async (event) => {
       email: formData.get("email"),
       password: formData.get("password")
     });
-    window.location.href = getRedirectTarget();
   } catch (error) {
     showToast(error.message, "error");
   } finally {
@@ -99,7 +98,6 @@ signupForm?.addEventListener("submit", async (event) => {
       email: String(formData.get("email") || ""),
       password
     });
-    window.location.href = getRedirectTarget();
   } catch (error) {
     showToast(error.message, "error");
   } finally {

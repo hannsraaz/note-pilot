@@ -11,81 +11,54 @@
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
   <link rel="stylesheet" href="./css/style.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="stylesheet" href="./css/account.css">
   <script src="./js/env.js"></script>
 </head>
 <body data-page="dashboard">
-  <div class="app-shell">
-    <aside id="sidebarShell" class="sidebar-shell"></aside>
-    <div class="app-content-shell">
-      <header id="topbarShell" class="topbar-shell"></header>
-      <main class="page">
-        <section class="dashboard-hero card">
-          <div class="profile-cluster">
-            <div id="profileAvatar" class="profile-avatar large"></div>
-            <div>
-              <span class="eyebrow">Your space</span>
-              <h1 id="profileName">Student Dashboard</h1>
-              <p id="profileEmail" class="muted-copy">Manage your uploads, saved notes, and profile details.</p>
-            </div>
-          </div>
-          <div class="profile-meta-grid">
-            <div class="meta-pill">
-              <span>Auth Provider</span>
-              <strong id="profileProvider">Email / Google</strong>
-            </div>
-            <div class="meta-pill">
-              <span>Joined</span>
-              <strong id="profileJoined">-</strong>
-            </div>
-            <div class="meta-pill">
-              <span>Theme</span>
-              <strong id="profileTheme">Dark</strong>
-            </div>
-          </div>
-        </section>
-
-        <section class="stats-grid">
-          <article class="card stat-card">
-            <span>Total uploads</span>
-            <strong id="statUploads">0</strong>
-          </article>
-          <article class="card stat-card">
-            <span>Saved notes</span>
-            <strong id="statSaved">0</strong>
-          </article>
-          <article class="card stat-card">
-            <span>Likes received</span>
-            <strong id="statLikes">0</strong>
-          </article>
-          <article class="card stat-card">
-            <span>Total downloads</span>
-            <strong id="statDownloads">0</strong>
-          </article>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading">
-            <div>
-              <span class="eyebrow">Your uploads</span>
-              <h2>Published note collection</h2>
-            </div>
-            <a class="button button-primary" href="./upload.html">Upload New Note</a>
-          </div>
-          <div id="uploadsGrid" class="notes-grid"></div>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading">
-            <div>
-              <span class="eyebrow">Saved library</span>
-              <h2>Notes you bookmarked</h2>
-            </div>
-          </div>
-          <div id="savedGrid" class="notes-grid"></div>
-        </section>
-      </main>
+  <header class="np-topbar account-bar">
+    <div class="np-topbar-inner">
+      <a class="np-logo" href="./index.html"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" width="23" height="23" aria-hidden="true" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>NotePilot</a>
+      <nav aria-label="Main">
+        <a href="./index.html">Library</a>
+        <a href="./dashboard.html" aria-current="page">Dashboard</a>
+        <a href="./upload.html">Upload</a>
+      </nav>
+      <div class="account-tools">
+        <button class="theme-toggle" data-theme-toggle type="button" aria-label="Dark mode" aria-pressed="false"></button>
+        <button class="sign-out" type="button" data-auth-action="logout">Sign out</button>
+      </div>
     </div>
-  </div>
+  </header>
+  <main class="workspace">
+    <section class="welcome">
+      <div class="identity">
+        <div id="profileAvatar" class="profile-avatar large"></div>
+        <div>
+          <h1 id="profileName">My dashboard</h1>
+          <p id="profileEmail"></p>
+        </div>
+      </div>
+      <a class="button button-primary" href="./upload.html"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8M12 21V10m-4 4 4-4 4 4"/></svg>Upload notes</a>
+      <img src="./assets/notebook.svg" alt="">
+    </section>
+    <section class="metrics card" aria-label="Activity">
+        <div class="metric"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg><span>Uploads</span><strong id="statUploads">0</strong></div>
+        <div class="metric"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5Z"/></svg><span>Saved notes</span><strong id="statSaved">0</strong></div>
+        <div class="metric"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M12 21 3 12C-2 5 7 0 12 6c5-6 14-1 9 6Z"/></svg><span>Likes received</span><strong id="statLikes">0</strong></div>
+        <div class="metric"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Downloads</span><strong id="statDownloads">0</strong></div>
+    </section>
+    <section aria-labelledby="collectionHeading">
+      <div class="collection-head">
+        <h2 id="collectionHeading">My notes</h2>
+        <div class="segments" role="group" aria-label="Choose collection">
+          <button aria-controls="uploadsGrid" aria-pressed="true">My uploads</button>
+          <button aria-controls="savedGrid" aria-pressed="false">Saved notes</button>
+        </div>
+      </div>
+      <div id="uploadsGrid" class="notes-grid"></div>
+      <div id="savedGrid" class="notes-grid" hidden></div>
+    </section>
+  </main>
 
   <div id="editModal" class="modal-backdrop" aria-hidden="true">
     <div class="modal-card">

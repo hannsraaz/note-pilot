@@ -100,20 +100,6 @@ export function slugify(text = "") {
     .replace(/(^-|-$)/g, "");
 }
 
-export function getProviderLabel(user) {
-  const providerId = user?.providerData?.[0]?.providerId;
-
-  if (providerId === "google.com") {
-    return "Google";
-  }
-
-  if (providerId === "password") {
-    return "Email Password";
-  }
-
-  return "Firebase";
-}
-
 export function getNoteFileLinks(note = {}) {
   const openUrl = note.fileUrl || note.downloadUrl || note.driveViewUrl || note.driveDownloadUrl || "";
   const downloadUrl = note.downloadUrl || note.fileUrl || note.driveDownloadUrl || note.driveViewUrl || "";

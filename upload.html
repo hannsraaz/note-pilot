@@ -11,93 +11,82 @@
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
   <link rel="stylesheet" href="./css/style.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="stylesheet" href="./css/account.css">
   <script src="./js/env.js"></script>
 </head>
 <body data-page="upload">
-  <div class="app-shell">
-    <aside id="sidebarShell" class="sidebar-shell"></aside>
-    <div class="app-content-shell">
-      <header id="topbarShell" class="topbar-shell"></header>
-      <main class="page upload-page">
-        <section class="section-block upload-layout">
-          <div class="upload-main">
-            <div class="section-heading">
-              <div>
-                <span class="eyebrow">Publish notes</span>
-                <h1>Upload a new PDF study pack</h1>
-              </div>
-            </div>
-
-            <form id="uploadForm" class="card upload-form-card">
-              <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload PDF dropzone">
-                <input id="pdfFile" name="pdfFile" type="file" accept="application/pdf" hidden required>
-                <div class="dropzone-icon">PDF</div>
-                <h3>Drop your PDF here</h3>
-                <p>or click to choose a file from your device</p>
-                <span id="selectedFileName" class="dropzone-file-label">No file selected yet</span>
-              </div>
-
-              <div class="form-grid-two">
-                <label class="input-group">
-                  <span>Title</span>
-                  <input name="title" type="text" placeholder="Operating Systems Midterm Notes" required>
-                </label>
-                <label class="input-group">
-                  <span>Subject</span>
-                  <input name="subject" type="text" placeholder="Operating Systems" required>
-                </label>
-              </div>
-
-              <div class="form-grid-three">
-                <label class="input-group">
-                  <span>Semester</span>
-                  <select id="uploadSemester" name="semester" required></select>
-                </label>
-                <label class="input-group">
-                  <span>Category</span>
-                  <select id="uploadCategory" name="category" required></select>
-                </label>
-                <label class="input-group">
-                  <span>Tags</span>
-                  <input name="tags" type="text" placeholder="midterm, revision, concise">
-                </label>
-              </div>
-
-              <label class="input-group">
-                <span>Description</span>
-                <textarea name="description" rows="5" placeholder="Tell other students what this note covers, how complete it is, and when it is useful." required></textarea>
-              </label>
-
-              <div class="upload-actions">
-                <button class="button button-primary" type="submit">Upload Note</button>
-              </div>
-            </form>
-          </div>
-
-          <aside class="upload-sidebar">
-            <article class="card status-card">
-              <span class="eyebrow">Upload status</span>
-              <h3 id="storageStatusTitle">Google Drive ready</h3>
-              <p id="storageStatusText">Choose a PDF and publish it directly to Google Drive with Firestore metadata.</p>
-              <div class="progress-shell">
-                <div id="uploadProgressBar" class="progress-bar"></div>
-              </div>
-              <div id="uploadProgressText" class="progress-copy">0% complete</div>
-            </article>
-
-            <article class="card checklist-card">
-              <span class="eyebrow">Best results</span>
-              <ul class="checklist">
-                <li>Use clean, readable PDFs with clear titles.</li>
-                <li>Add useful tags so others can discover your notes quickly.</li>
-                <li>Keep descriptions practical and specific for better saves and likes.</li>
-              </ul>
-            </article>
-          </aside>
-        </section>
-      </main>
+  <header class="np-topbar account-bar">
+    <div class="np-topbar-inner">
+      <a class="np-logo" href="./index.html"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" width="23" height="23" aria-hidden="true" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>NotePilot</a>
+      <nav aria-label="Main">
+        <a href="./index.html">Library</a>
+        <a href="./dashboard.html">Dashboard</a>
+        <a href="./upload.html" aria-current="page">Upload</a>
+      </nav>
+      <div class="account-tools">
+        <button class="theme-toggle" data-theme-toggle type="button" aria-label="Dark mode" aria-pressed="false"></button>
+        <button class="sign-out" type="button" data-auth-action="logout">Sign out</button>
+      </div>
     </div>
-  </div>
+  </header>
+  <main class="workspace">
+    <h1>Upload notes</h1>
+    <p class="lead">Share a PDF with students in your semester.</p>
+    <form id="uploadForm">
+      <div class="file-column">
+        <input id="pdfFile" name="pdfFile" type="file" accept="application/pdf" hidden>
+        <button id="dropzone" class="dropzone" type="button">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8M12 21V10m-4 4 4-4 4 4"/></svg>
+          <strong id="selectedFileName">Drop a PDF here</strong>
+          <span id="chooseFile">Choose a file</span>
+          <small>PDF only · Up to 25 MB</small>
+        </button>
+        <section class="card preview">
+          <h2>Library preview</h2>
+          <div class="preview-cover">
+            <span id="previewCategory"></span>
+            <h3 id="previewTitle">Your note title</h3>
+            <p id="previewSubject">Subject</p>
+          </div>
+          <div class="preview-meta"><span id="previewSemester"></span><span id="previewSize">PDF</span></div>
+        </section>
+        <section id="uploadStatus" class="card status-card" role="status" hidden>
+          <h3 id="storageStatusTitle"></h3>
+          <p id="storageStatusText"></p>
+          <div class="progress-shell"><div id="uploadProgressBar" class="progress-bar"></div></div>
+          <div id="uploadProgressText" class="progress-copy"></div>
+        </section>
+      </div>
+      <section class="card details">
+        <h2>Note details</h2>
+        <label class="input-group"><span>Title</span>
+          <input name="title" placeholder="Process scheduling and threads" required>
+        </label>
+        <label class="input-group"><span>Subject</span>
+          <input name="subject" placeholder="Operating Systems" required>
+        </label>
+        <div class="form-grid-two">
+          <label class="input-group"><span>Semester</span>
+            <select id="uploadSemester" name="semester" required></select>
+          </label>
+          <label class="input-group"><span>Category</span>
+            <select id="uploadCategory" name="category" required></select>
+          </label>
+        </div>
+        <label class="input-group"><span>Description</span>
+          <textarea name="description" rows="3" placeholder="What topics do these notes cover?" required></textarea>
+        </label>
+        <label class="input-group"><span>Tags (optional)</span>
+          <input name="tags" placeholder="midterm, revision, unit 1">
+        </label>
+        <p class="sharing">Your PDF will be saved in Google Drive. Anyone with the link can view it.</p>
+        <div class="publish">
+          <a href="./dashboard.html">Cancel</a>
+          <button class="button button-primary" type="submit">Publish notes</button>
+        </div>
+      </section>
+    </form>
+  </main>
 
   <script type="module" src="./js/upload.js"></script>
 </body>

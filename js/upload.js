@@ -17,6 +17,7 @@ let activeUser = null;
 let selectedFile = null;
 
 function setStorageStatus(title, text) {
+  qs("#uploadStatus").hidden = false;
   storageStatusTitle.textContent = title;
   storageStatusText.textContent = text;
 }
@@ -26,26 +27,31 @@ function updateProgress(value) {
   progressText.textContent = `${value}% complete`;
 }
 
+function updatePreview() {
+  const fields = form.elements;
+  qs("#previewTitle").textContent = fields.title.value.trim() || "Your note title";
+  qs("#previewSubject").textContent = fields.subject.value.trim() || "Subject";
+  qs("#previewSemester").textContent = fields.semester.value;
+  qs("#previewCategory").textContent = fields.category.value;
+}
+
+form.addEventListener("input", updatePreview);
+
 function setSelectedFile(file) {
-  selectedFile = file;
-
-  if (!file) {
-    fileNameLabel.textContent = "No file selected yet";
-    return;
+  qs("#uploadStatus").hidden = true;
+  if (file && (file.type !== "application/pdf" || file.size > 25 * 1024 * 1024)) {
+    showToast("Choose a PDF up to 25 MB.", "error");
+    fileInput.value = "";
+    file = null;
   }
-
-  fileNameLabel.textContent = `${file.name} | ${summarizeFileSize(file.size)}`;
+  selectedFile = file;
+  fileNameLabel.textContent = file ? file.name : "Drop a PDF here";
+  qs("#chooseFile").textContent = file ? "Change file" : "Choose a file";
+  qs("#previewSize").textContent = file ? "PDF · " + summarizeFileSize(file.size) : "PDF";
 }
 
 function wireDropzone() {
   dropzone.addEventListener("click", () => fileInput.click());
-  dropzone.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      fileInput.click();
-    }
-  });
-
   ["dragenter", "dragover"].forEach((eventName) => {
     dropzone.addEventListener(eventName, (event) => {
       event.preventDefault();
@@ -83,6 +89,7 @@ form?.addEventListener("submit", async (event) => {
   }
 
   if (!selectedFile) {
+    dropzone.focus();
     showToast("Choose a PDF file before uploading.", "error");
     return;
   }
@@ -92,7 +99,7 @@ form?.addEventListener("submit", async (event) => {
 
   try {
     setLoading(true, "Uploading PDF to Google Drive...");
-    setStorageStatus("Uploading PDF", "Your file is being transferred to Google Drive and then synced to Firestore.");
+    setStorageStatus("Uploading PDF", "Keep this page open while your file uploads.");
     updateProgress(4);
 
     uploadMeta = await uploadPdfToStorage(selectedFile, activeUser, {
@@ -100,7 +107,7 @@ form?.addEventListener("submit", async (event) => {
     });
 
     updateProgress(92);
-    setStorageStatus("Saving metadata", "Google Drive upload completed. Finalizing the note record in Firestore.");
+    setStorageStatus("Publishing notes", "Adding your PDF to the library.");
 
     const noteId = await createNoteRecord(
       {
@@ -145,6 +152,6 @@ initShellPage("upload", {
     activeUser = user;
     populateCommonSelects();
     wireDropzone();
-    setStorageStatus("Google Drive ready", "Choose a PDF and publish it directly to Google Drive with Firestore metadata.");
+    updatePreview();
   }
 });

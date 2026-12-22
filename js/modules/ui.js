@@ -295,9 +295,9 @@ export function renderNoteCard(note, options = {}) {
         <span>${summarizeFileSize(note.fileSize)}</span>
         <span>${formatDate(note.createdAt)}</span>
       </div>
-      <div class="meta-tags">
-        ${tags.length ? tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("") : `<span>No tags</span>`}
-      </div>
+      ${tags.length ? `<div class="meta-tags">
+        ${tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}
+      </div>` : ""}
       <div class="note-footer">
         <div class="note-author">
           <div class="profile-avatar" ${avatarStyle}>${avatarContent}</div>

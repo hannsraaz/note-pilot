@@ -10,30 +10,25 @@
   <meta name="api-base-url" content="https://note-pilot-api.hannsraaz.workers.dev">
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
   <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/account.css">
   <script src="./js/env.js"></script>
 </head>
 <body data-page="login">
-  <main class="auth-page">
-    <button id="standaloneThemeToggle" data-theme-toggle class="theme-toggle theme-toggle-floating" type="button" aria-label="Dark mode" aria-pressed="false"></button>
-
-    <section class="auth-showcase">
-      <div class="brand-lockup">
-        <span>NotePilot</span>
-      </div>
-      <h1>Your notes, in one place.</h1>
-      <p>Sign in to share notes, save PDFs and manage your uploads.</p>
-      <img class="auth-art" src="./assets/notebook.svg" alt="">
-    </section>
-
+  <header class="login-header">
+    <a class="np-logo" href="./index.html"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" width="23" height="23" aria-hidden="true" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>NotePilot</a>
+    <button id="standaloneThemeToggle" data-theme-toggle class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false"></button>
+  </header>
+  <main class="sign-in">
     <section class="auth-panel card">
-      <div class="auth-tabs">
-        <button class="tab-button is-active" type="button" data-auth-tab="login">Login</button>
-        <button class="tab-button" type="button" data-auth-tab="signup">Create Account</button>
+      <img src="./assets/notebook.svg" alt="" class="login-art">
+      <div class="auth-intro">
+        <h1 id="authHeading">Welcome back</h1>
+        <p id="authSubheading">Sign in to access your notes.</p>
       </div>
 
-      <div class="auth-intro">
-        <h2 id="authHeading">Login to your account</h2>
-        <p id="authSubheading">Continue to your dashboard, saved notes, and uploads.</p>
+      <div class="auth-tabs">
+        <button class="tab-button is-active" type="button" aria-pressed="true" data-auth-tab="login">Sign in</button>
+        <button class="tab-button" type="button" aria-pressed="false" data-auth-tab="signup">Create account</button>
       </div>
 
       <button id="googleAuthButton" class="button button-google" type="button">
@@ -52,12 +47,12 @@
           <span>Password</span>
           <input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
         </label>
-        <button class="button button-primary button-block" type="submit">Login</button>
+        <button class="button button-primary button-block" type="submit">Sign in</button>
       </form>
 
       <form id="signupForm" class="auth-form">
         <label class="input-group">
-          <span>Full Name</span>
+          <span>Full name</span>
           <input name="name" type="text" autocomplete="name" placeholder="Your full name" required>
         </label>
         <label class="input-group">
@@ -69,13 +64,13 @@
           <input name="password" type="password" autocomplete="new-password" placeholder="Minimum 6 characters" required minlength="6">
         </label>
         <label class="input-group">
-          <span>Confirm Password</span>
+          <span>Confirm password</span>
           <input name="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm password" required minlength="6">
         </label>
-        <button class="button button-primary button-block" type="submit">Create Account</button>
+        <button class="button button-primary button-block" type="submit">Create account</button>
       </form>
 
-      <p class="auth-footnote">Use your Google account for one-click login, or create an email/password account for classic sign in.</p>
+      <a class="browse-link" href="./index.html">Browse notes without signing in</a>
     </section>
   </main>
 
