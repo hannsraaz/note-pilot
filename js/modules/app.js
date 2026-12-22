@@ -2,10 +2,8 @@ import { getConfigWarnings } from "./config.js";
 import { logoutUser, observeAuthState } from "./auth.js";
 import {
   bindShellEvents,
-  initTheme,
   renderShell,
   setLoading,
-  setStandaloneThemeButton,
   showToast,
   updateAuthShell
 } from "./ui.js";
@@ -30,7 +28,6 @@ function getCurrentPageUrl() {
 }
 
 export function initShellPage(pageKey, { requireAuth = false, onAuthResolved } = {}) {
-  initTheme();
   renderShell(pageKey);
   bindShellEvents({
     onLogout: async () => {
@@ -60,8 +57,6 @@ export function initShellPage(pageKey, { requireAuth = false, onAuthResolved } =
 }
 
 export function initStandalonePage({ redirectIfAuthenticated = false, onAuthResolved } = {}) {
-  initTheme();
-  setStandaloneThemeButton();
   bindShellEvents();
   showConfigWarningsOnce();
 

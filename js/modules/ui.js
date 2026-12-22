@@ -1,3 +1,4 @@
+import { initTheme, toggleTheme } from "./theme.js";
 import { config } from "./config.js";
 import { NAV_ITEMS, CATEGORIES, SEMESTERS } from "./constants.js";
 import {
@@ -42,32 +43,6 @@ function ensureUiScaffold() {
     drawerBackdrop.addEventListener("click", closeMobileDrawer);
     document.body.append(drawerBackdrop);
   }
-}
-
-export function initTheme() {
-  ensureUiScaffold();
-  const stored = window.localStorage.getItem("notepilot-theme");
-  const theme = stored || config.app.defaultTheme || "dark";
-  document.documentElement.setAttribute("data-theme", theme);
-  updateThemeButtons(theme);
-  document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }));
-}
-
-function updateThemeButtons(theme) {
-  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
-    button.setAttribute("title", `Current theme: ${theme}`);
-    button.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} mode`);
-  });
-}
-
-export function toggleTheme() {
-  const current = document.documentElement.getAttribute("data-theme") || "dark";
-  const next = current === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  window.localStorage.setItem("notepilot-theme", next);
-  updateThemeButtons(next);
-  document.dispatchEvent(new CustomEvent("themechange", { detail: { theme: next } }));
-  return next;
 }
 
 export function showToast(message, type = "info") {
@@ -135,7 +110,7 @@ export function renderShell(activeKey) {
         </div>
         <div class="topbar-right">
           <div class="topbar-actions">
-            <button class="theme-toggle" data-theme-toggle type="button"></button>
+            <button class="theme-toggle" data-theme-toggle type="button" aria-label="Dark mode" aria-pressed="false"></button>
             <a id="authCtaPrimary" class="button button-secondary" href="./login.html">Login</a>
             <button id="authCtaSecondary" class="button button-ghost hidden" type="button" data-auth-action="logout">Logout</button>
           </div>
@@ -164,6 +139,7 @@ function openMobileDrawer() {
 
 export function bindShellEvents({ onLogout } = {}) {
   ensureUiScaffold();
+  initTheme();
 
   document.addEventListener("click", async (event) => {
     const target = event.target.closest("[data-theme-toggle], #mobileNavButton, [data-auth-action='logout']");
@@ -173,7 +149,7 @@ export function bindShellEvents({ onLogout } = {}) {
     }
 
     if (target.matches("[data-theme-toggle]")) {
-      toggleTheme();
+      toggleTheme(event, target);
       return;
     }
 
@@ -390,14 +366,6 @@ export function renderComments(container, comments, currentUserId) {
       </article>
     `)
     .join("");
-}
-
-export function setStandaloneThemeButton() {
-  const button = document.getElementById("standaloneThemeToggle");
-
-  if (button) {
-    button.setAttribute("data-theme-toggle", "true");
-  }
 }
 
 export function populateCommonSelects() {

@@ -54,7 +54,7 @@
   --transition: 150ms var(--ease);
 }
 
-html[data-theme="dark"] {
+:root[data-theme="dark"] {
   color-scheme: dark;
 
   --bg: #0f0f0f;
@@ -1490,4 +1490,41 @@ html[data-theme="dark"] .np-trending-badge {
   .user-pill-copy, .topbar-actions:has([data-auth-action]:not(.hidden)) #authCtaPrimary { display: none; }
   .profile-meta-grid { width: 100%; }
   .auth-page { padding: 0.8rem; }
+}
+
+/* --- Ink reveal for the shared dark mode button --- */
+:root.theme-switching,
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
+}
+
+:root.theme-switching::view-transition-group(root),
+:root.theme-switching::view-transition-old(root),
+:root.theme-switching::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root.theme-switching::view-transition-new(root) {
+    /* The solid core covers the farthest corner even from a viewport edge. */
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cg fill='%23000'%3E%3Ccircle cx='100' cy='100' r='82'/%3E%3Cpath d='M99 14C115 16 117 3 122 6S119 18 130 19Q149 26 165 10C169 9 170 13 166 17Q145 37 164 42C175 47 190 36 186 46S171 53 176 63C184 76 186 75 196 73Q201 74 194 79C180 85 182 91 187 99S178 111 184 121Q187 127 197 131C199 137 180 125 176 136C171 150 190 163 186 167S169 150 158 163Q149 175 158 188C158 192 152 190 149 184Q140 171 127 182C120 189 118 180 111 186S108 200 103 199S104 181 90 185C79 193 77 177 65 182Q56 185 51 195C45 197 54 183 51 176C42 163 30 178 27 174S46 160 31 151Q23 149 11 157C5 156 12 151 17 148Q31 139 16 128C7 122 22 116 11 109S-1 104 2 101Q21 100 14 85C10 74 23 74 19 62Q16 57 3 50C1 44 14 52 21 53Q35 52 28 35C28 26 40 45 50 29Q55 22 45 10C43 3 50 6 54 13Q64 29 74 17C79 10 86 22 91 8Q95 -3 96 7Z'/%3E%3Ccircle cx='10' cy='70' r='4'/%3E%3Ccircle cx='4' cy='65' r='1.5'/%3E%3Ccircle cx='34' cy='21' r='3'/%3E%3Ccircle cx='71' cy='8' r='5'/%3E%3Ccircle cx='136' cy='9' r='2'/%3E%3Ccircle cx='176' cy='29' r='5'/%3E%3Ccircle cx='188' cy='22' r='2'/%3E%3Ccircle cx='193' cy='110' r='4'/%3E%3Ccircle cx='185' cy='146' r='3'/%3E%3Ccircle cx='169' cy='177' r='5'/%3E%3Ccircle cx='128' cy='193' r='3'/%3E%3Ccircle cx='77' cy='194' r='3'/%3E%3Ccircle cx='36' cy='185' r='4'/%3E%3Ccircle cx='6' cy='135' r='5'/%3E%3C/g%3E%3C/svg%3E");
+    mask-mode: alpha;
+    mask-repeat: no-repeat;
+    animation: theme-ink 950ms cubic-bezier(0.32, 0.65, 0.38, 1) both;
+  }
+}
+
+/* Mask position addresses the top left. Offset it by half the animated size. */
+@keyframes theme-ink {
+  from {
+    mask-size: 0vmax 0vmax;
+    mask-position: var(--x) var(--y);
+  }
+  to {
+    mask-size: 350vmax 350vmax;
+    mask-position: calc(var(--x) - 175vmax) calc(var(--y) - 175vmax);
+  }
 }
