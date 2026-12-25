@@ -61,3 +61,8 @@ Desktop.ini
 *.zip
 *.rar
 *.7z
+
+# Local derived repository memory
+.codex-memory/graph.sqlite*
+.codex-memory/__pycache__/
+.codex-memory/.sync.lock
