@@ -2,6 +2,7 @@ import { initShellPage, setLoading, showToast } from "./modules/app.js";
 import { getUserProfile } from "./modules/auth.js";
 import {
   createNotePager,
+  renderBranchFields,
   toggleSavedNote,
   updateNoteRecord
 } from "./modules/notes.js";
@@ -54,6 +55,7 @@ function savedActions(note) {
 }
 
 function openEditModal(note) {
+  renderBranchFields(editForm, note.branches || []);
   qs("#editNoteId").value = note.id;
   qs("#editTitle").value = note.title || "";
   qs("#editSubject").value = note.subject || "";
@@ -180,6 +182,12 @@ editForm?.addEventListener("submit", async (event) => {
   }
 
   const formData = new FormData(editForm);
+  const branches = formData.getAll("branches");
+  if (!branches.length) {
+    editForm.querySelector('[name="branches"]').focus();
+    showToast("Select at least one branch.", "error");
+    return;
+  }
 
   try {
     setLoading(true, "Saving note changes...");
@@ -188,6 +196,7 @@ editForm?.addEventListener("submit", async (event) => {
       {
         title: String(formData.get("title") || ""),
         subject: String(formData.get("subject") || ""),
+        branches,
         semester: String(formData.get("semester") || ""),
         category: String(formData.get("category") || ""),
         description: String(formData.get("description") || ""),

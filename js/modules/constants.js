@@ -19,3 +19,28 @@ export const CATEGORIES = [
   "Reference",
   "Project Notes"
 ];
+
+export const BRANCHES = [
+  ["IT", "Information Technology"],
+  ["CSE", "Computer Science & Engineering"],
+  ["ME", "Mechanical Engineering"],
+  ["ECE", "Electronics and Communication Engineering"]
+];
+
+let currentBranch;
+export function getBranch() {
+  if (currentBranch === undefined) {
+    currentBranch = "";
+    try {
+      const saved = localStorage.getItem("notepilot_branch");
+      if (BRANCHES.some(([code]) => code === saved)) currentBranch = saved;
+    } catch { /* Browsing also works without persistent storage. */ }
+  }
+  return currentBranch;
+}
+
+export function rememberBranch(code) {
+  if (!BRANCHES.some(([id]) => id === code)) return;
+  currentBranch = code;
+  try { localStorage.setItem("notepilot_branch", code); } catch { /* Keep the in-page choice. */ }
+}

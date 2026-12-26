@@ -1,3 +1,4 @@
+import { BRANCHES, getBranch, rememberBranch } from "./constants.js";
 import { getInitials } from "./utils.js";
 import { initTheme, toggleTheme } from "./theme.js";
 
@@ -59,6 +60,7 @@ export function initNavigation(user, onLogout) {
         <nav class="np-nav" aria-label="Main">${links("np-nav-link")}</nav>
       </div>
       <div class="np-topbar-right">
+        <button type="button" class="branch-switch" data-branch-switch aria-haspopup="dialog"></button>
         <button class="np-search-trigger" type="button" id="searchTrigger" aria-label="Search notes" aria-haspopup="dialog">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <span>Search notes...</span>
@@ -81,6 +83,15 @@ export function initNavigation(user, onLogout) {
     </div>
   `;
   document.body.insertAdjacentHTML("beforeend", `
+  <dialog id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
+    <button class="np-icon-btn branch-close" aria-label="Close branch picker" type="button">×</button>
+    <h2 id="branchTitle">Which branch are you looking for?</h2>
+    <p id="branchHelp">Choose a library to explore. You can change branches anytime.</p>
+    ${BRANCHES.map(([code, name]) => `
+      <button type="button" data-branch="${code}">
+        <span>${code}</span><strong>${name}</strong><i aria-hidden="true">→</i>
+      </button>`).join("")}
+  </dialog>
   <dialog class="np-search-modal-content" id="searchModal" aria-label="Search notes">
     <form action="./index.html#browse-section" method="get">
       <div class="np-search-modal-input-wrap">
@@ -102,6 +113,7 @@ export function initNavigation(user, onLogout) {
     </div>
     <nav aria-label="Mobile">
       ${links("np-mobile-nav-link")}
+      <button type="button" class="np-mobile-nav-link" data-branch-switch aria-haspopup="dialog"></button>
       <a class="np-mobile-nav-link" href="./login.html" id="mobileAuthLink">Sign in</a>
       <button class="np-mobile-nav-link hidden" type="button" id="mobileSignOut">Sign out</button>
     </nav>
@@ -118,6 +130,38 @@ export function initNavigation(user, onLogout) {
 
   const drawer = document.getElementById("mobileDrawer");
   const search = document.getElementById("searchModal");
+  const picker = document.getElementById("branchPicker");
+  const switches = document.querySelectorAll("[data-branch-switch]");
+  const refreshBranch = () => {
+    const code = getBranch();
+    for (const button of switches) {
+      button.textContent = code ? code + " · Change branch" : "Choose branch";
+    }
+    for (const button of picker.querySelectorAll("[data-branch]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.branch === code));
+    }
+    const label = document.getElementById("libraryBranch");
+    if (label) {
+      label.hidden = !code;
+      label.textContent = BRANCHES.find(([id]) => id === code)?.[1] || "";
+    }
+  };
+  refreshBranch();
+  for (const button of switches) {
+    button.onclick = () => {
+      if (drawer.open) drawer.close();
+      picker.showModal();
+    };
+  }
+  picker.querySelector(".branch-close").onclick = () => picker.close();
+  picker.addEventListener("click", event => {
+    const option = event.target.closest("[data-branch]");
+    if (!option) return;
+    rememberBranch(option.dataset.branch);
+    refreshBranch();
+    picker.close();
+  });
+  if (!getBranch() && document.body.dataset.page === "home" && picker.showModal) picker.showModal();
   document.getElementById("mobileMenuBtn").onclick = () => drawer.showModal();
   document.getElementById("mobileDrawerClose").onclick = () => drawer.close();
   drawer.querySelector("nav").addEventListener("click", () => drawer.close());
@@ -133,7 +177,7 @@ export function initNavigation(user, onLogout) {
   }
   document.getElementById("searchTrigger").onclick = () => search.showModal();
   document.addEventListener("keydown", event => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    if (!picker.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       drawer.close();
       search.showModal();

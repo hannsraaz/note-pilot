@@ -4,8 +4,24 @@
  * Never connects directly to third-party APIs with secret keys.
  */
 
+import { BRANCHES, getBranch } from "./constants.js";
 import { apiRequest } from "./api.js";
 import { parseTags } from "./utils.js";
+
+export function renderBranchFields(form, selected) {
+  const fields = form.querySelector(".note-branches");
+  fields.querySelectorAll("label").forEach(label => label.remove());
+  for (const [code, name] of BRANCHES) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = "branches";
+    input.value = code;
+    input.checked = selected.includes(code);
+    label.append(input, name);
+    fields.append(label);
+  }
+}
 
 export async function createNoteRecord(noteInput, uploadMeta, user) {
   const result = await apiRequest("/api/notes", {
@@ -16,6 +32,7 @@ export async function createNoteRecord(noteInput, uploadMeta, user) {
         title: noteInput.title,
         subject: noteInput.subject,
         semester: noteInput.semester,
+        branches: noteInput.branches,
         category: noteInput.category,
         description: noteInput.description,
         tags: parseTags(noteInput.tags)
@@ -35,6 +52,7 @@ export async function updateNoteRecord(noteId, payload, userId) {
       title: payload.title,
       subject: payload.subject,
       semester: payload.semester,
+      branches: payload.branches,
       category: payload.category,
       description: payload.description,
       tags: parseTags(payload.tags)
@@ -60,6 +78,7 @@ export async function fetchRecentNotes(limitCount = 6) {
 
 export async function fetchBrowseNotes({ search = "", semester = "all", category = "all", limitCount = 24 } = {}) {
   const params = new URLSearchParams();
+  if (getBranch()) params.set("branch", getBranch());
   if (semester && semester !== "all") params.set("semester", semester);
   if (category && category !== "all") params.set("category", category);
   if (search && search.trim()) params.set("search", search.trim());
@@ -114,6 +133,7 @@ export function createNotePager(button, render, renderHomeSummary) {
     }
     try {
       const params = new URLSearchParams({ paginated: "true", limit: "30", ...state.filters });
+      if (!state.filters.branch) params.delete("branch");
       if (state.cursor) {
         params.set("cursor", state.cursor);
         params.delete("summary");
@@ -132,6 +152,7 @@ export function createNotePager(button, render, renderHomeSummary) {
         };
         if (renderHomeSummary) page.trending = await fetchTrendingNotes(5);
       }
+      if (renderHomeSummary && (state.filters.branch || "") !== getBranch()) return;
       // The landing summary is independent of an in-flight search.
       if (page.stats && renderHomeSummary) renderHomeSummary(page);
       if (state !== current) return;
@@ -148,7 +169,7 @@ export function createNotePager(button, render, renderHomeSummary) {
       button.textContent = "Load More";
       showCount(state);
     } catch (error) {
-      if (state.filters.summary && !state.cursor && renderHomeSummary) {
+      if (state.filters.summary && !state.cursor && renderHomeSummary && (state.filters.branch || "") === getBranch()) {
         renderHomeSummary({ error });
       }
       if (state !== current) return;

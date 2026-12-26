@@ -344,8 +344,28 @@ async function listNoteDocuments(env) {
   return docs;
 }
 
+const branchCodes = new Set(["IT", "CSE", "ME", "ECE"]);
+
+function checkedBranches(values) {
+  if (!Array.isArray(values) || !values.length || values.some(value => !branchCodes.has(value))) {
+    throw Object.assign(new Error("Select one or more valid branches."), { status: 400 });
+  }
+  return [...new Set(values)];
+}
+
+// Old clients omit branches. Existing documents stay untouched until an owner edits them.
+function legacyBranches(subject) {
+  return /^e[\s\-‐‑–—]*commerce$/i.test(String(subject || "").trim()) ? ["IT"] : ["IT", "CSE"];
+}
+
+function readNote(doc) {
+  const note = fromFirestoreDoc(doc);
+  if (note && !note.branches?.length) note.branches = legacyBranches(note.subject);
+  return note;
+}
+
 export async function listAllNotes(env) {
-  return (await listNoteDocuments(env)).map(fromFirestoreDoc).filter(Boolean);
+  return (await listNoteDocuments(env)).map(readNote).filter(Boolean);
 }
 
 function notesReadError() {
@@ -396,8 +416,9 @@ async function readNoteDocuments(env, filters, after, limit) {
   return (await res.json()).map(row => row.document).filter(Boolean);
 }
 
-export async function queryNotes({ filter, semester, category, search, limit = 30, uploaderId,
+export async function queryNotes({ filter, branch, semester, category, search, limit = 30, uploaderId,
   paginated = false, cursor, summary = false }, env) {
+  if (branch) checkedBranches([branch]);
   const after = paginated ? readCursor(cursor) : null;
   const size = paginated ? Math.min(100, Math.max(1, Number(limit) || 30)) : Number(limit) || 30;
   const filters = Object.entries({ uploaderId, semester, category })
@@ -419,8 +440,8 @@ export async function queryNotes({ filter, semester, category, search, limit = 3
       ? await readNoteDocuments(env, filters, start, batchSize)
       : await listNoteDocuments(env);
     for (const doc of docs) {
-      const note = fromFirestoreDoc(doc);
-      if (!note || !matches(note)) continue;
+      const note = readNote(doc);
+      if (!note || (branch && !note.branches.includes(branch)) || !matches(note)) continue;
       if (!paginated && filters.some(({ fieldFilter: f }) => note[f.field.fieldPath] !== f.value.stringValue)) continue;
       if (!start && doc.fields.createdAt?.stringValue !== new Date(noteTime(note)).toISOString()) indexed = false;
       if (!after || compareRecent(note, after) > 0) notes.push(note);
@@ -462,7 +483,7 @@ export async function getNoteById(noteId, env, { forDeletion = false } = {}) {
   if (!res.ok) return null;
   const doc = await res.json();
   if (forDeletion && !doc.fields?.uploaderId?.stringValue) throw notesReadError();
-  return fromFirestoreDoc(doc);
+  return readNote(doc);
 }
 
 export async function createNote(noteInput, uploadMeta, user, env, idToken) {
@@ -478,6 +499,7 @@ export async function createNote(noteInput, uploadMeta, user, env, idToken) {
   const searchText = [title, subject, description, category, semester, tags.join(" ")].join(" ").toLowerCase();
 
   const noteData = {
+    branches: noteInput.branches === undefined ? legacyBranches(subject) : checkedBranches(noteInput.branches),
     title,
     titleLower: title.toLowerCase(),
     subject,
@@ -540,6 +562,7 @@ export async function updateNote(noteId, payload, userId, env, idToken) {
   const searchText = [title, subject, description, category, semester, tags.join(" ")].join(" ").toLowerCase();
 
   const updateFields = {
+    ...(payload.branches === undefined ? {} : { branches: checkedBranches(payload.branches) }),
     title,
     titleLower: title.toLowerCase(),
     subject,
@@ -936,7 +959,7 @@ export async function getSavedNotesPage(userId, env, idToken, { limit, cursor })
     const results = await request(base + ":batchGet", { documents: names });
     const byName = new Map();
     for (const row of results) {
-      if (row.found) byName.set(row.found.name, fromFirestoreDoc(row.found));
+      if (row.found) byName.set(row.found.name, readNote(row.found));
       if (row.missing) byName.set(row.missing, null);
     }
     for (const name of names) {

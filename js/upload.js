@@ -1,5 +1,6 @@
 import { initShellPage, setLoading, showToast } from "./modules/app.js";
-import { createNoteRecord } from "./modules/notes.js";
+import { getBranch } from "./modules/constants.js";
+import { createNoteRecord, renderBranchFields } from "./modules/notes.js";
 import { deletePdfFromStorage, uploadPdfToStorage } from "./modules/storage.js";
 import { populateCommonSelects } from "./modules/ui.js";
 import { parseTags, qs, summarizeFileSize } from "./modules/utils.js";
@@ -162,7 +163,14 @@ form?.addEventListener("submit", async (event) => {
   }
 
   const formData = new FormData(form);
+  const branches = formData.getAll("branches");
+  if (!branches.length) {
+    form.querySelector('[name="branches"]').focus();
+    showToast("Select at least one branch.", "error");
+    return;
+  }
   const details = {
+    branches,
     subject: String(formData.get("subject") || ""),
     semester: String(formData.get("semester") || ""),
     category: String(formData.get("category") || ""),
@@ -226,6 +234,7 @@ initShellPage({
 
     activeUser = user;
     populateCommonSelects();
+    renderBranchFields(form, [getBranch()]);
     wireDropzone();
     updatePreview();
   }

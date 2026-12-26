@@ -245,7 +245,7 @@ export default {
           : parseInt(requestedLimit || "30", 10);
         const uploaderId = url.searchParams.get("uploaderId") || "";
 
-        const notes = await queryNotes({ filter, semester, category, search, limit, uploaderId,
+        const notes = await queryNotes({ filter, branch: url.searchParams.get("branch"), semester, category, search, limit, uploaderId,
           ...paginationOptions(url.searchParams) }, env);
         return jsonResponse(notes, 200, request, env);
       }

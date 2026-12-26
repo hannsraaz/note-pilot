@@ -14,7 +14,7 @@ import {
   truncate,
   qs
 } from "./modules/utils.js";
-import { SEMESTERS } from "./modules/constants.js";
+import { SEMESTERS, getBranch } from "./modules/constants.js";
 
 /* ------------------------------------------------------------------ */
 /*  Element References                                                 */
@@ -218,10 +218,10 @@ function renderSubjects(semester, notes) {
 }
 
 const moreNotes = qs("#moreNotes");
-const loadLibrary = createNotePager(moreNotes, notes => {
+const loadLibrary = createNotePager(moreNotes, (notes, page) => {
   renderNotesGrid(elements.notesGrid, notes, {
     emptyTitle: "No matching notes yet",
-    emptyText: "Try another search or category.",
+    emptyText: page.stats?.total === 0 && getBranch() ? "No notes in this branch yet. Choose another branch or upload the first note." : "Try another search or category.",
     actionsBuilder: defaultActions
   });
 }, updateHomeSummary);
@@ -276,6 +276,7 @@ async function loadBrowseResults() {
   renderSkeletons(elements.notesGrid, 6);
   if (semester === "all") {
     return loadLibrary("/api/notes", {
+      branch: getBranch(),
       search: elements.searchInput.value.trim(),
       category: elements.categoryFilter.value
     });
@@ -300,11 +301,11 @@ async function loadBrowseResults() {
 /* ------------------------------------------------------------------ */
 /*  Load Home Data                                                     */
 /* ------------------------------------------------------------------ */
-function loadHome() {
+function loadHome(summaryOnly = !!browseRequest) {
   renderListSkeletons(elements.recentGrid, 4);
   renderListSkeletons(elements.trendingSidebar, 3);
-  if (!browseRequest) renderSkeletons(elements.notesGrid, 6);
-  return loadLibrary("/api/notes", { summary: "true" }, { summaryOnly: !!browseRequest });
+  if (!summaryOnly) renderSkeletons(elements.notesGrid, 6);
+  return loadLibrary("/api/notes", { summary: "true", branch: getBranch() }, { summaryOnly });
 }
 
 /* ------------------------------------------------------------------ */
@@ -356,8 +357,12 @@ elements.browseForm?.addEventListener("submit", async (event) => {
 /* ------------------------------------------------------------------ */
 /*  Init                                                               */
 /* ------------------------------------------------------------------ */
+let activeBranch;
 initShellPage({
   onAuthResolved: async () => {
+    const picker = qs("#branchPicker");
+    if (picker.open) await new Promise(resolve => picker.addEventListener("close", resolve, { once: true }));
+    activeBranch = getBranch();
     const home = loadHome();
     const query = new URLSearchParams(location.search).get("q");
     if (query && !browseRequest) {
@@ -366,4 +371,21 @@ initShellPage({
     }
     await home;
   }
+});
+
+// Discard the old branch's cursors, subjects and in-flight semester responses.
+qs("#branchPicker").addEventListener("close", () => {
+  if (activeBranch === undefined || activeBranch === getBranch()) return;
+  activeBranch = getBranch();
+  browseRequest++;
+  semesterLibrary = null;
+  selectedSubject = null;
+  subjectPanel.hidden = subjectSummary.hidden = true;
+  loadLibrary.reset();
+  for (const counter of [elements.heroNotesCount, elements.heroContributorsCount, elements.heroSavedCount,
+    ...semesterRow.querySelectorAll("span")]) counter.textContent = "—";
+  const filtered = elements.semesterFilter.value !== "all" ||
+    elements.categoryFilter.value !== "all" || elements.searchInput.value.trim();
+  loadHome(Boolean(filtered));
+  if (filtered) loadBrowseResults();
 });
