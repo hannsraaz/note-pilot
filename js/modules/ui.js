@@ -156,7 +156,7 @@ export function renderNoteCard(note, options = {}) {
           <div class="profile-avatar" ${avatarStyle}>${avatarContent}</div>
           <div class="note-author-copy">
             <strong>${escapeHtml(note.uploaderName || "Student")}</strong>
-            <span>${escapeHtml(note.uploaderEmail || "Campus uploader")}</span>
+            <span>Campus uploader</span>
           </div>
         </div>
         <div class="note-stats">

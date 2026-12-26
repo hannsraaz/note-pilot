@@ -362,7 +362,7 @@ test('legacy comments still return arrays and parent cleanup never invokes the p
   const { requests } = mockComments(t, 1);
   const legacy = await get(thread);
   assert.ok(Array.isArray(legacy));
-  assert.equal(legacy[0].userEmail, 'alice@example.test');
+  assert.equal(legacy[0].userEmail, '');
   const response = await worker.fetch(new Request('https://api.test/api/notes/n', {
     method: 'DELETE', headers: { Authorization: 'Bearer owner' }
   }), env, {});

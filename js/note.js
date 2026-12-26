@@ -52,7 +52,6 @@ function updateNoteUI(note) {
   qs("#detailBookmarks").textContent = String(note.bookmarkCount || 0);
   qs("#detailDownloads").textContent = String(note.downloadCount || 0);
   qs("#uploaderName").textContent = note.uploaderName || "Student";
-  qs("#uploaderEmail").textContent = note.uploaderEmail || "Campus uploader";
   paintAvatar(qs("#uploaderAvatar"), {
     name: note.uploaderName || "Student",
     photoURL: note.uploaderPhotoURL

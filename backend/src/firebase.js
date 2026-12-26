@@ -358,8 +358,31 @@ function legacyBranches(subject) {
   return /^e[\s\-‐‑–—]*commerce$/i.test(String(subject || "").trim()) ? ["IT"] : ["IT", "CSE"];
 }
 
+// Keep private profiles and auth responses separate from these public records.
+function publicName(name) {
+  return /\S+@\S+\.\S+/.test(name) ? "Student" : name;
+}
+
+function readPublicRecord(doc, legacyEmailKey) {
+  const record = fromFirestoreDoc(doc);
+  if (!record) return null;
+  // Older clients expect a string even when the field is no longer stored.
+  record[legacyEmailKey] = "";
+  for (const key of ["email", "userEmail", "uploaderEmail", "authorEmail"]) {
+    if (Object.hasOwn(record, key)) record[key] = "";
+  }
+  return record;
+}
+
+function readComment(doc) {
+  const comment = readPublicRecord(doc, "userEmail");
+  if (comment) comment.userName = publicName(comment.userName);
+  return comment;
+}
+
 function readNote(doc) {
-  const note = fromFirestoreDoc(doc);
+  const note = readPublicRecord(doc, "uploaderEmail");
+  if (note) note.uploaderName = publicName(note.uploaderName);
   if (note && !note.branches?.length) note.branches = legacyBranches(note.subject);
   return note;
 }
@@ -510,8 +533,7 @@ export async function createNote(noteInput, uploadMeta, user, env, idToken) {
     tags,
     searchText,
     uploaderId: user.uid,
-    uploaderName: user.displayName || "Student",
-    uploaderEmail: user.email || "",
+    uploaderName: publicName(user.displayName) || "Student",
     uploaderPhotoURL: user.photoURL || "",
     storageProvider: uploadMeta.storageProvider || "firebase",
     storagePath: uploadMeta.storagePath || "",
@@ -541,7 +563,7 @@ export async function createNote(noteInput, uploadMeta, user, env, idToken) {
   }
 
   const createdDoc = await res.json();
-  return fromFirestoreDoc(createdDoc);
+  return readNote(createdDoc);
 }
 
 export async function updateNote(noteId, payload, userId, env, idToken) {
@@ -767,7 +789,7 @@ export async function getCommentPage(noteId, env, { cursor, limit }) {
     const fields = fromFirestoreFields(document.fields);
     return {
       id: document.name.split("/").pop(), text: fields.text, userId: fields.userId,
-      userName: fields.userName, userPhotoURL: fields.userPhotoURL,
+      userName: publicName(fields.userName), userPhotoURL: fields.userPhotoURL,
       createdAt: fields.createdAt || document.createTime
     };
   });
@@ -793,7 +815,7 @@ export async function listComments(noteId, env, { forDeletion = false } = {}) {
   if (!res.ok) return [];
   const data = await res.json();
   const docs = data.documents || [];
-  const comments = docs.map(fromFirestoreDoc).filter(Boolean);
+  const comments = docs.map(readComment).filter(Boolean);
 
   comments.sort((a, b) => {
     const timeA = new Date(a.createdAt || a._createTime || 0).getTime();
@@ -814,8 +836,7 @@ export async function addComment(noteId, text, user, env, idToken) {
   const commentData = {
     text: commentText,
     userId: user.uid,
-    userName: user.displayName || "Student",
-    userEmail: user.email || "",
+    userName: publicName(user.displayName) || "Student",
     userPhotoURL: user.photoURL || "",
     createdAt: now
   };
@@ -839,7 +860,7 @@ export async function addComment(noteId, text, user, env, idToken) {
   }
 
   const created = await res.json();
-  return fromFirestoreDoc(created);
+  return readComment(created);
 }
 
 export async function deleteComment(noteId, commentId, userId, env, force = false, idToken) {
