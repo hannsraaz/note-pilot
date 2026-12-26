@@ -1270,6 +1270,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .input-group input:focus, .input-group textarea:focus, .input-group select:focus { outline: none; border-color: var(--text); }
 
 .notes-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; }
+.note-pagination { display: grid; justify-items: center; gap: 0.65rem; margin-top: 1rem; color: var(--text-secondary); font-size: 0.875rem; text-align: center; }
+.note-pagination button[hidden] { display: none; }
+.note-pagination button:disabled { cursor: wait; opacity: 0.65; }
 .notes-grid-featured { grid-template-columns: repeat(3, minmax(0,1fr)); }
 
 .note-card { display: grid; gap: 0.85rem; padding: 1.15rem; }
@@ -1302,6 +1305,13 @@ body:has(dialog[open]) { overflow: hidden; }
 .dropzone:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
 .dropzone-icon { width: 3rem; height: 3rem; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--bg); color: var(--text-secondary); font-weight: 700; font-size: 0.9rem; }
 .dropzone-file-label { color: var(--text); font-weight: 600; font-size: 0.88rem; }
+#uploadForm > * { min-width: 0; overflow-wrap: anywhere; }
+#bulkFiles p, .pdf-row [role="status"] { color: var(--text-secondary); font-size: 0.85rem; }
+.pdf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: 0.85rem 0; border-bottom: 1px solid var(--border); }
+.pdf-row input { min-width: 0; }
+.pdf-row a { color: var(--text); text-decoration: underline; }
+#uploadForm [hidden] { display: none; }
+#uploadForm button:disabled { opacity: 0.6; cursor: default; }
 
 .form-grid-two, .form-grid-three { display: grid; gap: 1rem; }
 .form-grid-two { grid-template-columns: repeat(2, minmax(0,1fr)); }

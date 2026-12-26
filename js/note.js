@@ -2,7 +2,7 @@ import { initShellPage, setLoading, showToast } from "./modules/app.js";
 import {
   addCommentToNote,
   deleteCommentFromNote,
-  fetchComments,
+  createCommentPager,
   fetchNoteById,
   fetchRelatedNotes,
   getUserEngagementState,
@@ -26,6 +26,8 @@ const previewFrame = qs("#notePreviewFrame");
 const previewFallback = qs("#previewFallback");
 const relatedNotesGrid = qs("#relatedNotesGrid");
 const commentsList = qs("#commentsList");
+const moreComments = qs("#moreComments");
+const commentStatus = qs("#commentStatus");
 const commentForm = qs("#commentForm");
 const commentText = qs("#commentText");
 
@@ -76,10 +78,17 @@ function updateNoteUI(note) {
   }
 }
 
-async function refreshCommentList() {
-  const comments = await fetchComments(noteId);
-  renderComments(commentsList, comments, activeUser?.uid);
-}
+const discussion = createCommentPager(noteId, (comments, { loading, finished, failed }) => {
+  moreComments.hidden = finished || (loading && !comments.length);
+  moreComments.disabled = loading;
+  moreComments.textContent = failed ? "Retry" : "Load More Comments";
+  const shown = comments.length ? `${comments.length} ${comments.length === 1 ? "comment" : "comments"} shown` : "";
+  commentStatus.textContent = failed ? "Could not load comments. Try again." : loading ? "Loading comments…" : shown;
+  if (!comments.length && !finished) commentsList.replaceChildren();
+  else renderComments(commentsList, comments, activeUser?.uid);
+});
+
+moreComments.addEventListener("click", discussion.load);
 
 async function refreshEngagementState() {
   if (!currentNote) {
@@ -114,7 +123,7 @@ async function loadNotePage() {
   currentNote = note;
   updateNoteUI(note);
   await refreshEngagementState();
-  await refreshCommentList();
+  void discussion.load();
 
   const related = await fetchRelatedNotes(note);
   renderNotesGrid(relatedNotesGrid, related, {
@@ -194,11 +203,9 @@ commentForm?.addEventListener("submit", async (event) => {
 
   try {
     setLoading(true, "Posting your comment...");
-    await addCommentToNote(noteId, activeUser, commentText.value);
+    const comment = await addCommentToNote(noteId, activeUser, commentText.value);
     commentText.value = "";
-    currentNote = await fetchNoteById(noteId);
-    updateNoteUI(currentNote);
-    await refreshCommentList();
+    discussion.prepend(comment);
     showToast("Comment added.", "success");
   } catch (error) {
     showToast(error.message, "error");
@@ -217,9 +224,7 @@ commentsList?.addEventListener("click", async (event) => {
   try {
     setLoading(true, "Removing your comment...");
     await deleteCommentFromNote(noteId, button.dataset.commentId, activeUser.uid);
-    currentNote = await fetchNoteById(noteId);
-    updateNoteUI(currentNote);
-    await refreshCommentList();
+    discussion.remove(button.dataset.commentId);
     showToast("Comment deleted.", "success");
   } catch (error) {
     showToast(error.message, "error");

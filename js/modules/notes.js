@@ -43,10 +43,11 @@ export async function updateNoteRecord(noteId, payload, userId) {
 }
 
 export async function deleteNoteRecord(noteId, userId) {
-  await apiRequest(`/api/notes/${noteId}`, {
+  const result = await apiRequest(`/api/notes/${noteId}`, {
     method: "DELETE",
     requiresAuth: true
   });
+  if (result?.success !== true) throw new Error("Note deletion was not confirmed.");
 }
 
 export async function fetchTrendingNotes(limitCount = 6) {
@@ -87,6 +88,103 @@ export async function fetchRelatedNotes(note, limitCount = 3) {
 export async function fetchUserUploads(userId) {
   if (!userId) return [];
   return await apiRequest(`/api/users/${userId}/uploads`);
+}
+
+// Each new search owns its cursor and visible IDs. A slow previous response
+// must never append to the new search or re-enable its button.
+export function createNotePager(button, render, renderHomeSummary) {
+  const status = button.previousElementSibling;
+  let current;
+
+  function showCount(state) {
+    const count = state.notes.size;
+    status.textContent = count ? `${count} ${count === 1 ? "note" : "notes"} shown` : "";
+    if (state.finished && state.path.endsWith("/saved") && state.stats?.total > count) {
+      status.textContent += " Some bookmarked notes are unavailable.";
+    }
+  }
+
+  async function load(state) {
+    if (!state || state.loading || state.finished) return;
+    state.loading = true;
+    if (state === current) {
+      button.disabled = true;
+      button.textContent = "Loading…";
+      status.textContent = "Loading notes…";
+    }
+    try {
+      const params = new URLSearchParams({ paginated: "true", limit: "30", ...state.filters });
+      if (state.cursor) {
+        params.set("cursor", state.cursor);
+        params.delete("summary");
+      }
+      const result = await apiRequest(`${state.path}?${params}`, { requiresAuth: state.requiresAuth });
+      // An older Worker can still serve the first page during a rollout.
+      const page = Array.isArray(result) ? { notes: result, legacy: true } : result;
+      if (Array.isArray(result) && params.has("summary")) {
+        const semesters = Object.create(null);
+        for (const n of result) semesters[n.semester] = (semesters[n.semester] || 0) + 1;
+        page.stats = {
+          total: result.length, semesters,
+          contributors: new Set(result.map(n => n.uploaderId).filter(Boolean)).size,
+          downloads: result.reduce((sum, n) => sum + Number(n.downloadCount || 0), 0),
+          likes: result.reduce((sum, n) => sum + Number(n.likeCount || 0), 0)
+        };
+        if (renderHomeSummary) page.trending = await fetchTrendingNotes(5);
+      }
+      // The landing summary is independent of an in-flight search.
+      if (page.stats && renderHomeSummary) renderHomeSummary(page);
+      if (state !== current) return;
+      const merged = new Map(state.notes);
+      for (const note of page.notes) {
+        if (!state.removed.has(note.id)) merged.set(note.id, note);
+      }
+      render([...merged.values()], page);
+      state.notes = merged;
+      if (page.stats) state.stats = page.stats;
+      state.cursor = page.nextCursor;
+      state.finished = !page.hasMore || !page.nextCursor;
+      button.hidden = state.finished;
+      button.textContent = "Load More";
+      showCount(state);
+    } catch (error) {
+      if (state.filters.summary && !state.cursor && renderHomeSummary) {
+        renderHomeSummary({ error });
+      }
+      if (state !== current) return;
+      status.textContent = "Could not load notes. Try again.";
+      button.hidden = false;
+      button.textContent = "Retry";
+    } finally {
+      state.loading = false;
+      if (state === current) button.disabled = false;
+    }
+  }
+
+  button.addEventListener("click", () => load(current));
+  function start(path, filters = {}, { requiresAuth = false, summaryOnly = false } = {}) {
+    const state = { path, filters, requiresAuth, notes: new Map(), removed: new Set() };
+    if (!summaryOnly) {
+      current = state;
+      button.hidden = true;
+    }
+    return load(state);
+  }
+  start.reset = () => {
+    current = null;
+    button.hidden = true;
+    button.disabled = false;
+    button.textContent = "Load More";
+    status.textContent = "";
+  };
+  start.remove = id => {
+    if (!current?.notes.delete(id)) return;
+    current.removed.add(id);
+    if (current.stats) current.stats.total = Math.max(0, current.stats.total - 1);
+    render([...current.notes.values()], { stats: current.stats, hasMore: !current.finished });
+    showCount(current);
+  };
+  return start;
 }
 
 export async function fetchSavedNotes(userId) {
@@ -137,8 +235,60 @@ export async function fetchComments(noteId) {
   return await apiRequest(`/api/notes/${noteId}/comments`);
 }
 
+export function createCommentPager(noteId, render) {
+  const visible = new Map();
+  const removed = new Set();
+  let cursor = "";
+  let loading = false;
+  let finished = false;
+  let failed = false;
+
+  function update() {
+    render([...visible.values()], { loading, finished, failed });
+  }
+
+  async function load() {
+    if (loading || finished) return;
+    const params = new URLSearchParams({ paginated: "true", limit: "20" });
+    if (cursor) params.set("cursor", cursor);
+    loading = true;
+    failed = false;
+    try {
+      update();
+      const result = await apiRequest(`/api/notes/${noteId}/comments?${params}`);
+      const page = Array.isArray(result) ? { comments: result } : result;
+      for (const comment of page.comments) {
+        if (!removed.has(comment.id)) visible.set(comment.id, comment);
+      }
+      cursor = page.nextCursor;
+      finished = !page.hasMore || !cursor;
+    } catch {
+      failed = true;
+    } finally {
+      loading = false;
+      update();
+    }
+  }
+
+  return {
+    load,
+    prepend(comment) {
+      const previous = [...visible.values()];
+      visible.clear();
+      visible.set(comment.id, comment);
+      for (const item of previous) if (item.id !== comment.id) visible.set(item.id, item);
+      update();
+    },
+    remove(id) {
+      removed.add(id);
+      visible.delete(id);
+      update();
+    }
+  };
+}
+
 export async function addCommentToNote(noteId, user, text) {
-  await apiRequest(`/api/notes/${noteId}/comments`, {
+  return await apiRequest(`/api/notes/${noteId}/comments`, {
     method: "POST",
     requiresAuth: true,
     body: { text }

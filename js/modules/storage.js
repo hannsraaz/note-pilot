@@ -1,4 +1,5 @@
 import { config, loadRemoteConfig } from "./config.js";
+import { deleteNoteRecord } from "./notes.js";
 
 let googleAccessToken = null;
 
@@ -225,32 +226,30 @@ export async function uploadPdfToStorage(file, user, { onProgress } = {}) {
   };
 }
 
-export async function deletePdfFromStorage(storagePath, provider = "google-drive") {
-  if (!storagePath) {
-    return;
-  }
+// A rejected note deletion must never reach the permanent Drive operation.
+export async function deletePublishedNote(note, userId) {
+  await deleteNoteRecord(note.id, userId);
+  return deletePdfFromStorage(note.storagePath, note.storageProvider);
+}
 
-  if (provider === "google-drive") {
+export async function deletePdfFromStorage(storagePath, provider = "google-drive") {
+  if (!storagePath || provider !== "google-drive") {
+    return "The attached PDF could not be removed automatically.";
+  }
+  try {
     const token = getGoogleDriveToken();
     if (!token) {
-      console.warn("No active Google Drive session token. Skipping file deletion on Drive:", storagePath);
-      return;
+      return "Drive access was unavailable. The PDF may still be shared.";
     }
 
-    try {
-      const response = await fetch(`https://www.googleapis.com/drive/v3/files/${storagePath}`, {
-        method: "DELETE",
-        headers: {
-          "Authorization": `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok && response.status !== 404) {
-        const errText = await response.text();
-        console.warn(`Failed to delete Google Drive file ${storagePath}:`, errText);
-      }
-    } catch (error) {
-      console.warn("Error calling Google Drive file delete API:", error);
-    }
+    const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(storagePath)}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+    if (response.ok) return null;
+    if (response.status === 404) return "Drive could not find the PDF or verify access to it.";
+    return `Drive could not remove the PDF (HTTP ${response.status}). It may still be shared.`;
+  } catch {
+    return "Could not confirm PDF removal. It may still be shared.";
   }
 }

@@ -8,13 +8,19 @@ const form = qs("#uploadForm");
 const fileInput = qs("#pdfFile");
 const dropzone = qs("#dropzone");
 const fileNameLabel = qs("#selectedFileName");
+const titleInput = form.elements.title;
+const submitButton = form.querySelector('button[type="submit"]');
+const bulkFiles = qs("#bulkFiles");
+const pdfList = qs("#pdfList");
 const progressBar = qs("#uploadProgressBar");
 const progressText = qs("#uploadProgressText");
 const storageStatusTitle = qs("#storageStatusTitle");
 const storageStatusText = qs("#storageStatusText");
 
 let activeUser = null;
-let selectedFile = null;
+let files = [];
+let completed = 0;
+let uploading = false;
 
 function setStorageStatus(title, text) {
   qs("#uploadStatus").hidden = false;
@@ -29,7 +35,7 @@ function updateProgress(value) {
 
 function updatePreview() {
   const fields = form.elements;
-  qs("#previewTitle").textContent = fields.title.value.trim() || "Your note title";
+  qs("#previewTitle").textContent = (files[0]?.title.value || fields.title.value).trim() || "Your note title";
   qs("#previewSubject").textContent = fields.subject.value.trim() || "Subject";
   qs("#previewSemester").textContent = fields.semester.value;
   qs("#previewCategory").textContent = fields.category.value;
@@ -37,17 +43,40 @@ function updatePreview() {
 
 form.addEventListener("input", updatePreview);
 
-function setSelectedFile(file) {
-  qs("#uploadStatus").hidden = true;
-  if (file && (file.type !== "application/pdf" || file.size > 25 * 1024 * 1024)) {
-    showToast("Choose a PDF up to 25 MB.", "error");
-    fileInput.value = "";
-    file = null;
+function selectFiles(selection) {
+  if (uploading || !selection?.length) return;
+  const selected = Array.from(selection);
+  const invalid = selected.find(file => file.type !== "application/pdf" || file.size > 25 * 1024 * 1024);
+  if (invalid) {
+    setStorageStatus("Selection unchanged", `${invalid.name} must be a PDF up to 25 MB. Choose the files again.`);
+    showToast("Choose only PDFs up to 25 MB each.", "error");
+    return;
   }
-  selectedFile = file;
-  fileNameLabel.textContent = file ? file.name : "Drop a PDF here";
-  qs("#chooseFile").textContent = file ? "Change file" : "Choose a file";
-  qs("#previewSize").textContent = file ? "PDF · " + summarizeFileSize(file.size) : "PDF";
+
+  completed = 0;
+  updateProgress(0);
+  const bulk = selected.length > 1;
+  bulkFiles.hidden = !bulk;
+  titleInput.disabled = bulk;
+  titleInput.parentElement.hidden = bulk;
+  qs("#uploadStatus").hidden = true;
+  submitButton.disabled = false;
+  submitButton.textContent = bulk ? `Upload ${selected.length} notes` : "Publish notes";
+  fileNameLabel.textContent = bulk ? selected.length + ' PDFs selected' : selected[0].name;
+  qs("#chooseFile").textContent = bulk ? "Change files" : "Change file";
+  qs("#previewSize").textContent = "PDF · " + summarizeFileSize(selected[0].size);
+  qs(".preview h2").textContent = bulk ? "First note preview" : "Library preview";
+  pdfList.replaceChildren();
+  files = selected.map(file => {
+    if (!bulk) return { file, title: titleInput };
+    const row = qs("#pdfRow").content.firstElementChild.cloneNode(true);
+    const title = row.querySelector("input");
+    row.querySelector("span").textContent = `Title for ${file.name} · ${summarizeFileSize(file.size)}`;
+    title.value = file.name.replace(/\.pdf$/i, "").trim();
+    pdfList.append(row);
+    return { file, title, status: row.querySelector('[role="status"]') };
+  });
+  updatePreview();
 }
 
 function wireDropzone() {
@@ -67,42 +96,93 @@ function wireDropzone() {
   });
 
   dropzone.addEventListener("drop", (event) => {
-    const file = event.dataTransfer?.files?.[0];
-
-    if (file) {
-      fileInput.files = event.dataTransfer.files;
-      setSelectedFile(file);
-    }
+    selectFiles(event.dataTransfer?.files);
   });
 }
 
 fileInput?.addEventListener("change", () => {
-  setSelectedFile(fileInput.files?.[0] || null);
+  selectFiles(fileInput.files);
+  fileInput.value = "";
 });
+
+async function uploadBatch(details) {
+  while (completed < files.length) {
+    const item = files[completed];
+    const position = `${completed + 1} of ${files.length}`;
+    setStorageStatus(`Publishing ${position}`, item.file.name);
+    submitButton.textContent = `Publishing ${position}…`;
+    try {
+      // Keep the Drive result on a failed metadata write so retry reuses the file.
+      if (!item.uploadMeta) {
+        item.status.textContent = "Uploading…";
+        item.uploadMeta = await uploadPdfToStorage(item.file, activeUser, {
+          onProgress: value => updateProgress(Math.floor((completed * 100 + value * 0.9) / files.length))
+        });
+      }
+      item.status.textContent = "Saving…";
+      const id = await createNoteRecord({ ...details, title: item.title.value.trim() }, item.uploadMeta, activeUser);
+      const link = document.createElement("a");
+      link.href = `./note.html?id=${encodeURIComponent(id)}`;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "View note";
+      item.status.replaceChildren(link);
+      item.title.disabled = true;
+      completed++;
+      updateProgress(Math.floor(completed * 100 / files.length));
+    } catch (error) {
+      item.status.textContent = "Paused";
+      const check = item.uploadMeta ? "Check your dashboard in another tab before retrying to avoid a duplicate note." :
+        "Check Drive for a partial upload before retrying.";
+      setStorageStatus(`Paused at ${position}`, `${item.file.name}: ${error.message} ${check}`);
+      submitButton.textContent = "Retry and continue";
+      showToast(`Upload paused at ${position}. ${check}`, "error");
+      return;
+    }
+  }
+  submitButton.disabled = true;
+  submitButton.textContent = "All notes published";
+  setStorageStatus("Upload complete", `${completed} notes published. Choose more PDFs to start another upload.`);
+  showToast(`${completed} notes published.`, "success");
+}
 
 form?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (uploading || submitButton.disabled) return;
 
   if (!activeUser) {
     showToast("Sign in before uploading notes.", "error");
     return;
   }
 
-  if (!selectedFile) {
+  if (!files.length) {
     dropzone.focus();
     showToast("Choose a PDF file before uploading.", "error");
     return;
   }
 
   const formData = new FormData(form);
+  const details = {
+    subject: String(formData.get("subject") || ""),
+    semester: String(formData.get("semester") || ""),
+    category: String(formData.get("category") || ""),
+    description: String(formData.get("description") || ""),
+    tags: parseTags(String(formData.get("tags") || ""))
+  };
   let uploadMeta = null;
 
+  uploading = true;
+  form.inert = true;
   try {
+    if (files.length > 1) {
+      await uploadBatch(details);
+      return;
+    }
     setLoading(true, "Uploading PDF to Google Drive...");
     setStorageStatus("Uploading PDF", "Keep this page open while your file uploads.");
     updateProgress(4);
 
-    uploadMeta = await uploadPdfToStorage(selectedFile, activeUser, {
+    uploadMeta = await uploadPdfToStorage(files[0].file, activeUser, {
       onProgress: (value) => updateProgress(Math.max(value, 8))
     });
 
@@ -110,14 +190,7 @@ form?.addEventListener("submit", async (event) => {
     setStorageStatus("Publishing notes", "Adding your PDF to the library.");
 
     const noteId = await createNoteRecord(
-      {
-        title: String(formData.get("title") || ""),
-        subject: String(formData.get("subject") || ""),
-        semester: String(formData.get("semester") || ""),
-        category: String(formData.get("category") || ""),
-        description: String(formData.get("description") || ""),
-        tags: parseTags(String(formData.get("tags") || ""))
-      },
+      { ...details, title: String(formData.get("title") || "") },
       uploadMeta,
       activeUser
     );
@@ -138,7 +211,9 @@ form?.addEventListener("submit", async (event) => {
     setStorageStatus("Upload failed", error.message);
     showToast(error.message, "error");
   } finally {
-    setLoading(false);
+    uploading = false;
+    form.inert = false;
+    if (files.length === 1) setLoading(false);
   }
 });
 

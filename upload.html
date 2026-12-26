@@ -18,15 +18,15 @@
   <header class="np-topbar" id="siteHeader"></header>
   <main class="workspace" hidden>
     <h1>Upload notes</h1>
-    <p class="lead">Share a PDF with students in your semester.</p>
+    <p class="lead">Share one or more PDFs with students in your semester.</p>
     <form id="uploadForm">
       <div class="file-column">
-        <input id="pdfFile" name="pdfFile" type="file" accept="application/pdf" hidden>
+        <input id="pdfFile" name="pdfFile" type="file" accept="application/pdf" multiple hidden>
         <button id="dropzone" class="dropzone" type="button">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8M12 21V10m-4 4 4-4 4 4"/></svg>
-          <strong id="selectedFileName">Drop a PDF here</strong>
-          <span id="chooseFile">Choose a file</span>
-          <small>PDF only · Up to 25 MB</small>
+          <strong id="selectedFileName">Drop PDFs here</strong>
+          <span id="chooseFile">Choose files</span>
+          <small>PDF only · Up to 25 MB each</small>
         </button>
         <section class="card preview">
           <h2>Library preview</h2>
@@ -46,6 +46,20 @@
       </div>
       <section class="card details">
         <h2>Note details</h2>
+        <section id="bulkFiles" hidden>
+          <h3>One note per PDF</h3>
+          <p>Review each title. Other details apply to all PDFs. Keep this tab open until publishing finishes.</p>
+          <div id="pdfList"></div>
+          <template id="pdfRow">
+            <div class="pdf-row">
+              <label class="input-group">
+                <span></span>
+                <input type="text" required pattern=".*\S.*" placeholder="Note title">
+              </label>
+              <div role="status">Ready</div>
+            </div>
+          </template>
+        </section>
         <label class="input-group"><span>Title</span>
           <input name="title" placeholder="Process scheduling and threads" required>
         </label>
@@ -66,7 +80,7 @@
         <label class="input-group"><span>Tags (optional)</span>
           <input name="tags" placeholder="midterm, revision, unit 1">
         </label>
-        <p class="sharing">Your PDF will be saved in Google Drive. Anyone with the link can view it.</p>
+        <p class="sharing">Each PDF will be saved in Google Drive. Anyone with the link can view it.</p>
         <div class="publish">
           <a href="./dashboard.html">Cancel</a>
           <button class="button button-primary" type="submit">Publish notes</button>

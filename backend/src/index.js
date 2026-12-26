@@ -11,9 +11,11 @@ import {
   createNote,
   deleteComment,
   deleteNote,
+  getCommentPage,
   getNoteById,
   getUserEngagement,
   getUserProfile,
+  getSavedNotesPage,
   getUserSavedNotes,
   listComments,
   queryNotes,
@@ -34,6 +36,16 @@ async function parseBody(request) {
   } catch {
     return {};
   }
+}
+
+function paginationOptions(params) {
+  if (params.get("paginated") !== "true") return {};
+  return {
+    paginated: true,
+    cursor: params.get("cursor"),
+    limit: parseInt(params.get("limit") || "30", 10),
+    summary: params.get("summary") === "true"
+  };
 }
 
 function extractBearerToken(request) {
@@ -198,7 +210,7 @@ export default {
       const userUploadsMatch = path.match(/^\/api\/users\/([^/]+)\/uploads$/);
       if (userUploadsMatch && method === "GET") {
         const userId = userUploadsMatch[1];
-        const uploads = await queryNotes({ uploaderId: userId }, env);
+        const uploads = await queryNotes({ uploaderId: userId, ...paginationOptions(url.searchParams) }, env);
         return jsonResponse(uploads, 200, request, env);
       }
 
@@ -212,7 +224,10 @@ export default {
           return jsonResponse({ error: "Unauthorized access to saved notes." }, 401, request, env);
         }
 
-        const savedNotes = await getUserSavedNotes(userId, env, token);
+        const options = paginationOptions(url.searchParams);
+        const savedNotes = options.paginated
+          ? await getSavedNotesPage(userId, env, token, options)
+          : await getUserSavedNotes(userId, env, token);
         return jsonResponse(savedNotes, 200, request, env);
       }
 
@@ -230,7 +245,8 @@ export default {
           : parseInt(requestedLimit || "30", 10);
         const uploaderId = url.searchParams.get("uploaderId") || "";
 
-        const notes = await queryNotes({ filter, semester, category, search, limit, uploaderId }, env);
+        const notes = await queryNotes({ filter, semester, category, search, limit, uploaderId,
+          ...paginationOptions(url.searchParams) }, env);
         return jsonResponse(notes, 200, request, env);
       }
 
@@ -282,7 +298,10 @@ export default {
             return jsonResponse({ error: "Unauthorized." }, 401, request, env);
           }
 
-          await deleteNote(noteId, user.uid, env, token);
+          const deleted = await deleteNote(noteId, user.uid, env, token);
+          if (!deleted) {
+            return jsonResponse({ error: "Firestore did not confirm note deletion." }, 502, request, env);
+          }
           return jsonResponse({ success: true }, 200, request, env);
         }
       }
@@ -336,7 +355,10 @@ export default {
         const noteId = commentsListMatch[1];
 
         if (method === "GET") {
-          const comments = await listComments(noteId, env);
+          const options = paginationOptions(url.searchParams);
+          const comments = options.paginated
+            ? await getCommentPage(noteId, env, options)
+            : await listComments(noteId, env);
           return jsonResponse(comments, 200, request, env);
         }
 

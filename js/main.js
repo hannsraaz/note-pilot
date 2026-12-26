@@ -1,9 +1,5 @@
 import { initShellPage, showToast } from "./modules/app.js";
-import {
-  fetchBrowseNotes,
-  fetchRecentNotes,
-  fetchTrendingNotes
-} from "./modules/notes.js";
+import { createNotePager, fetchBrowseNotes } from "./modules/notes.js";
 import {
   populateCommonSelects,
   renderNotesGrid,
@@ -132,19 +128,8 @@ function renderListSkeletons(container, count = 4) {
 /* ------------------------------------------------------------------ */
 /*  Semester Counts                                                    */
 /* ------------------------------------------------------------------ */
-function updateSemesterCounts(notes) {
-  const counts = {};
-  notes.forEach((note) => {
-    const sem = note.semester || "";
-    if (sem) counts[sem] = (counts[sem] || 0) + 1;
-  });
-
+function updateSemesterCounts(counts) {
   document.querySelectorAll(".np-semester-card").forEach((card) => {
-    // A full page can omit older uploads. Never show a partial total as exact.
-    if (notes.length === libraryLimit) {
-      card.querySelector("span").textContent = "Browse notes";
-      return;
-    }
     const count = counts[card.dataset.semester] || 0;
     card.querySelector("span").textContent = count + (count === 1 ? " note" : " notes");
   });
@@ -161,21 +146,6 @@ function defaultActions(note) {
   ];
 }
 
-function updateHeroStats(allNotes, trendingNotes) {
-  if (allNotes.length === libraryLimit) {
-    qs("#overviewTitle").textContent = "Latest 30 uploads";
-  }
-  const contributorCount = new Set(allNotes.map((n) => n.uploaderId).filter(Boolean)).size;
-  const savedCount = allNotes.reduce((sum, n) => sum + Number(n.downloadCount || 0), 0);
-
-  if (elements.heroNotesCount) elements.heroNotesCount.textContent = formatNumber(allNotes.length);
-  if (elements.heroContributorsCount) elements.heroContributorsCount.textContent = formatNumber(contributorCount);
-  if (elements.heroSavedCount) elements.heroSavedCount.textContent = formatNumber(savedCount);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Fallback                                                           */
-/* ------------------------------------------------------------------ */
 function renderHomeFallback(message) {
   renderRecentList(elements.recentGrid, []);
   if (!browseRequest) renderNotesGrid(elements.notesGrid, [], {
@@ -183,6 +153,28 @@ function renderHomeFallback(message) {
     emptyText: message
   });
   renderTrendingSidebar(elements.trendingSidebar, []);
+}
+
+function updateHomeSummary(page) {
+  if (page.error) {
+    renderHomeFallback(page.error.message);
+    showToast(page.error.message, "error");
+    return;
+  }
+  renderRecentList(elements.recentGrid, page.notes.slice(0, 6));
+  renderTrendingSidebar(elements.trendingSidebar, page.trending);
+  const stats = page.stats;
+  elements.heroNotesCount.textContent = formatNumber(stats.total);
+  elements.heroContributorsCount.textContent = formatNumber(stats.contributors);
+  elements.heroSavedCount.textContent = formatNumber(stats.downloads);
+  if (page.legacy && page.notes.length === libraryLimit) {
+    qs("#overviewTitle").textContent = "Latest 30 uploads";
+    for (const card of document.querySelectorAll(".np-semester-card")) {
+      card.querySelector("span").textContent = "Browse notes";
+    }
+  } else {
+    updateSemesterCounts(stats.semesters);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -235,7 +227,23 @@ function renderSubjects(semester, notes) {
   subjectPanel.hidden = !notes.length;
 }
 
-function renderSemesterNotes() {
+const moreNotes = qs("#moreNotes");
+const loadLibrary = createNotePager(moreNotes, notes => {
+  renderNotesGrid(elements.notesGrid, notes, {
+    emptyTitle: "No matching notes yet",
+    emptyText: "Try another search or category.",
+    actionsBuilder: defaultActions
+  });
+}, updateHomeSummary);
+
+// The subject picker needs the whole semester. Page its matches locally.
+let semesterLimit = libraryLimit;
+moreNotes.addEventListener("click", () => {
+  if (semesterLibrary) renderSemesterNotes(semesterLimit + libraryLimit);
+});
+
+function renderSemesterNotes(limit = libraryLimit) {
+  semesterLimit = limit;
   const { semester, notes } = semesterLibrary;
   const search = elements.searchInput.value.trim().toLowerCase();
   const category = elements.categoryFilter.value;
@@ -248,7 +256,8 @@ function renderSemesterNotes() {
   subjectSummary.textContent = (selectedSubject?.name || "All subjects") + " · " +
     matches.length + (matches.length === 1 ? " note" : " notes");
   subjectSummary.hidden = !notes.length;
-  renderNotesGrid(elements.notesGrid, matches, {
+  moreNotes.hidden = matches.length <= limit;
+  renderNotesGrid(elements.notesGrid, matches.slice(0, limit), {
     emptyTitle: notes.length ? "No matching notes" : "No notes in " + semester + " yet",
     emptyText: notes.length ? "Try another search or category." : "Subjects appear here when students upload notes.",
     actionsBuilder: defaultActions
@@ -266,24 +275,19 @@ async function loadBrowseResults() {
   selectedSubject = null;
   subjectPanel.hidden = subjectSummary.hidden = true;
   renderSkeletons(elements.notesGrid, 6);
-  try {
-    const notes = await fetchBrowseNotes(semester === "all" ? {
-      search: elements.searchInput.value,
-      category: elements.categoryFilter.value,
-      limitCount: libraryLimit
-    } : { semester, limitCount: "all" });
-    if (request !== browseRequest) return;
-    if (semester !== "all") {
-      semesterLibrary = { semester, notes };
-      renderSubjects(semester, notes);
-      renderSemesterNotes();
-      return;
-    }
-    renderNotesGrid(elements.notesGrid, notes, {
-      emptyTitle: "No matching notes yet",
-      emptyText: "Try another search or category.",
-      actionsBuilder: defaultActions
+  if (semester === "all") {
+    return loadLibrary("/api/notes", {
+      search: elements.searchInput.value.trim(),
+      category: elements.categoryFilter.value
     });
+  }
+  loadLibrary.reset();
+  try {
+    const notes = await fetchBrowseNotes({ semester, limitCount: "all" });
+    if (request !== browseRequest) return;
+    semesterLibrary = { semester, notes };
+    renderSubjects(semester, notes);
+    renderSemesterNotes();
   } catch (error) {
     if (request !== browseRequest) return;
     renderNotesGrid(elements.notesGrid, [], {
@@ -297,28 +301,11 @@ async function loadBrowseResults() {
 /* ------------------------------------------------------------------ */
 /*  Load Home Data                                                     */
 /* ------------------------------------------------------------------ */
-async function loadHome() {
+function loadHome() {
   renderListSkeletons(elements.recentGrid, 4);
-  if (!browseRequest) renderSkeletons(elements.notesGrid, 6);
   renderListSkeletons(elements.trendingSidebar, 3);
-
-  const [trendingNotes, recentNotes, browseNotes] = await Promise.all([
-    fetchTrendingNotes(5),
-    fetchRecentNotes(6),
-    fetchBrowseNotes({ limitCount: libraryLimit })
-  ]);
-
-  renderRecentList(elements.recentGrid, recentNotes);
-  renderTrendingSidebar(elements.trendingSidebar, trendingNotes);
-
-  if (!browseRequest) renderNotesGrid(elements.notesGrid, browseNotes, {
-    emptyTitle: "No notes in the library yet",
-    emptyText: "Share your first PDF to get started.",
-    actionsBuilder: defaultActions
-  });
-
-  updateHeroStats(browseNotes, trendingNotes);
-  updateSemesterCounts(browseNotes);
+  if (!browseRequest) renderSkeletons(elements.notesGrid, 6);
+  return loadLibrary("/api/notes", { summary: "true" }, { summaryOnly: !!browseRequest });
 }
 
 /* ------------------------------------------------------------------ */
@@ -372,16 +359,12 @@ elements.browseForm?.addEventListener("submit", async (event) => {
 /* ------------------------------------------------------------------ */
 initShellPage({
   onAuthResolved: async () => {
+    const home = loadHome();
     const query = new URLSearchParams(location.search).get("q");
-    if (query) {
+    if (query && !browseRequest) {
       elements.searchInput.value = query;
       elements.browseForm.requestSubmit();
     }
-    try {
-      await loadHome();
-    } catch (error) {
-      renderHomeFallback(error.message);
-      showToast(error.message, "error");
-    }
+    await home;
   }
 });
