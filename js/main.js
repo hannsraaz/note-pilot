@@ -1,3 +1,4 @@
+import { groupSubjects } from "./modules/subjects.js";
 import { initShellPage, showToast } from "./modules/app.js";
 import { createNotePager, fetchBrowseNotes } from "./modules/notes.js";
 import {
@@ -187,19 +188,8 @@ const subjectPanel = qs("#subjectPanel");
 const subjectChoices = qs("#subjectChoices");
 const subjectSummary = qs("#subjectSummary");
 
-function subjectName(note) {
-  return note.subject?.trim().replace(/\s+/g, " ") || "Uncategorized";
-}
-
 function renderSubjects(semester, notes) {
-  const subjects = new Map();
-  for (const note of notes) {
-    const name = subjectName(note);
-    const key = name.toLowerCase();
-    if (!subjects.has(key)) subjects.set(key, { key, name, count: 0 });
-    subjects.get(key).count++;
-  }
-
+  const { groups: subjects } = semesterLibrary;
   const choices = [...subjects.values()].sort((a, b) =>
     a.name.localeCompare(b.name, undefined, { numeric: true })
   );
@@ -247,10 +237,19 @@ function renderSemesterNotes(limit = libraryLimit) {
   const { semester, notes } = semesterLibrary;
   const search = elements.searchInput.value.trim().toLowerCase();
   const category = elements.categoryFilter.value;
+  const matchingSubjects = new Set();
+  if (search) {
+    for (const group of semesterLibrary.groups.values()) {
+      if ([...group.labels.keys()].some(label => label.toLowerCase().includes(search))) {
+        matchingSubjects.add(group.key);
+      }
+    }
+  }
   const matches = notes.filter(note => {
-    if (selectedSubject && subjectName(note).toLowerCase() !== selectedSubject.key) return false;
+    const group = semesterLibrary.byNote.get(note);
+    if (selectedSubject && group.key !== selectedSubject.key) return false;
     if (category !== "all" && note.category !== category) return false;
-    return !search || [note.title, note.subject, note.description, note.category, note.semester,
+    return !search || matchingSubjects.has(group.key) || [note.title, note.subject, note.description, note.category, note.semester,
       note.tags?.join(" "), note.searchText].join(" ").toLowerCase().includes(search);
   });
   subjectSummary.textContent = (selectedSubject?.name || "All subjects") + " · " +
@@ -285,7 +284,7 @@ async function loadBrowseResults() {
   try {
     const notes = await fetchBrowseNotes({ semester, limitCount: "all" });
     if (request !== browseRequest) return;
-    semesterLibrary = { semester, notes };
+    semesterLibrary = { semester, notes, ...groupSubjects(notes) };
     renderSubjects(semester, notes);
     renderSemesterNotes();
   } catch (error) {
