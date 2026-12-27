@@ -99,20 +99,18 @@ body {
 }
 
 /* Keep the illustration behind the page, independent of its scroll length. */
-body::before, .study-paper {
-  content: "";
+.study-paper {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background: var(--paper) center / cover no-repeat;
   opacity: var(--paper-opacity);
-  mask-image: linear-gradient(to right, #0006 35%, #000);
+  mask-image: linear-gradient(to right, #0008 28%, #000e);
 }
-body[data-page="home"]::before { content: none; }
-.study-paper {
+body[data-page="home"] .study-paper {
   background-position: 74% top;
-  mask-image: radial-gradient(ellipse 58% 330px at 92% 190px, #000 48%, #0004 86%),
+  mask-image: radial-gradient(ellipse 58% 330px at 92% 190px, #000 48%, #0006 86%),
     radial-gradient(ellipse 450px 125px at 12% 405px, #000d, transparent);
 }
 /* Continue the paper ruling across the blank part of the desktop crop. */
@@ -130,10 +128,10 @@ body[data-page="home"]::before { content: none; }
   }
 }
 @media (max-width: 900px) {
-  body::before, .study-paper {
+  .study-paper, body[data-page="home"] .study-paper {
     background-position: right top;
     background-size: auto 100%;
-    mask-image: linear-gradient(to right, #0002 30%, #0007);
+    mask-image: linear-gradient(to right, #0004 28%, #0009);
   }
 }
 
@@ -826,7 +824,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* --- Search Modal (Cmd+K) --- */
 .np-search-modal-content::backdrop, .np-mobile-drawer::backdrop {
   background: rgb(0 0 0 / 32%);
-  backdrop-filter: blur(4px);
 }
 
 .np-search-modal-content {
@@ -1003,7 +1000,6 @@ body:has(dialog[open]) { overflow: hidden; }
   display: none;
   place-items: center;
   background: rgba(0,0,0,0.3);
-  backdrop-filter: blur(6px);
   z-index: 250;
 }
 
@@ -1379,7 +1375,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .auth-form.is-visible { display: grid; }
 .auth-footnote { margin-top: 1.2rem; color: var(--text-tertiary); font-size: var(--body-size); }
 
-.modal-backdrop { position: fixed; inset: 0; display: none; place-items: center; padding: 1rem; background: rgba(0,0,0,0.4); backdrop-filter: blur(8px); z-index: 30; }
+.modal-backdrop { position: fixed; inset: 0; display: none; place-items: center; padding: 1rem; background: rgba(0,0,0,0.4); z-index: 30; }
 .modal-backdrop.is-open { display: grid; }
 .modal-card { width: min(680px,100%); max-height: 90vh; overflow: auto; padding: 1.5rem; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border); box-shadow: var(--shadow-lg); }
 .modal-header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
@@ -1572,7 +1568,7 @@ body:has(dialog[open]) { overflow: hidden; }
   background: var(--bg-elevated); border: 1px solid var(--border);
   border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: auto;
 }
-#branchPicker::backdrop { background: rgb(12 19 36 / 52%); backdrop-filter: blur(5px); }
+#branchPicker::backdrop { background: rgb(12 19 36 / 52%); }
 #branchPicker .branch-close { position: absolute; right: .7rem; top: .7rem; font-size: 1.5rem; }
 #branchTitle { padding-right: 2rem; font-size: clamp(1.4rem, 4vw, 1.85rem); line-height: 1.15; letter-spacing: -.035em; }
 #branchHelp { margin: .7rem 0 1.25rem; font-size: .93rem; color: var(--text-secondary); }

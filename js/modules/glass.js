@@ -113,7 +113,7 @@ function alignMirrors() {
 }
 
 function mirrorPaper(el, id) {
-  const source = document.querySelector(el.dataset.refractSource);
+  const source = document.querySelector(el.dataset.refractSource || '#studyPaper');
   if (!source) return;
   const layer = document.createElement('span');
   layer.className = 'paper-lens';
@@ -122,9 +122,10 @@ function mirrorPaper(el, id) {
   copy.removeAttribute('id');
   layer.append(copy);
   el.prepend(layer);
-  layer.style.filter = `url(#${id}) blur(.5px) saturate(135%)`;
+  el.classList.add('has-mirror');
+  layer.style.filter = `url(#${id}) blur(.35px) saturate(135%)`;
   mirrors.set(el, { source, copy, layer });
-  alignMirrors();
+  requestAnimationFrame(alignMirrors);
 }
 
 // Use one displacement pass per visible surface.
@@ -132,9 +133,8 @@ function apply(el) {
   const w = el.offsetWidth, h = el.offsetHeight;
   if (w < 8 || h < 8) return;
   const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
-  const bezel = Math.min(18, Math.max(8, radius / 2), h * .32);
-  const clear = el.classList.contains('glass-clear');
-  const scale = Math.round(bezel * (clear ? 1.65 : 1.4));
+  const bezel = Math.min(20, Math.max(9, radius * .68), h * .32);
+  const scale = Math.round(bezel * 1.65);
   const key = [w, h, radius].join('|');
   const state = observed.get(el);
   if (state?.key === key) return;
@@ -171,11 +171,9 @@ function apply(el) {
   // curves (capsule ends, corners) instead of pinching into a dark knot.
   node('feGaussianBlur', { in: 'raw', stdDeviation: Math.max(1.5, bezel * 0.25).toFixed(1), result: 'map' });
 
-  // Blur the source before displacing it so the rim remains distinct.
-  const blur = el.classList.contains('panel') ? 5 : 9;
-  if (!clear) node('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: blur, result: 'soft' });
-  // Only the clear capsules need the skill's three-channel rim dispersion.
-  if (clear) {
+  // Keep the source sharp. Only the map is smoothed. Large panels use
+  // one displacement pass to avoid three full-size textures while scrolling.
+  if (w * h <= 90000) {
     for (const [i, channel] of ['r', 'g', 'b'].entries()) {
       node('feDisplacementMap', {
         in: 'SourceGraphic', in2: 'map', scale: scale * (1 - .04 * i),
@@ -190,12 +188,14 @@ function apply(el) {
     node('feComposite', { ...add, in: 'rg', in2: 'b' });
   } else {
     node('feDisplacementMap', {
-      in: 'soft', in2: 'map', scale, xChannelSelector: 'R', yChannelSelector: 'G'
+      in: 'SourceGraphic', in2: 'map', scale, xChannelSelector: 'R', yChannelSelector: 'G'
     });
   }
   ensureDefs().appendChild(filter);
-  if (live) {
-    el.style.backdropFilter = `url(#${id}) blur(.5px) saturate(${clear ? 135 : 160}%)`;
+  // Floating controls sit above other labels. Sample the illustration alone
+  // there so page text is never composited beneath a second line of type.
+  if (live && !el.matches('dialog, .modal-card, .np-topbar, .toast, .loading-card')) {
+    el.style.backdropFilter = `url(#${id}) blur(.35px) saturate(135%)`;
   } else {
     mirrorPaper(el, id);
   }
@@ -203,14 +203,14 @@ function apply(el) {
 }
 
 if (window.ResizeObserver && window.IntersectionObserver) {
-  const selector = live ? '[data-refract]' : '[data-refract-source]';
-  if (!live) {
-    window.addEventListener('scroll', alignMirrors, { passive: true });
-    window.addEventListener('resize', alignMirrors);
-    document.fonts.ready.then(alignMirrors);
-  }
+  const selector = '[data-refract]';
+  window.addEventListener('scroll', alignMirrors, { passive: true });
+  window.addEventListener('resize', alignMirrors);
+  document.fonts.ready.then(alignMirrors);
 
-  const opaque = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+  const opaque = matchMedia(document.documentElement.dataset.glass === 'clear'
+    ? '(prefers-contrast: more), (forced-colors: active)'
+    : '(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
   const resize = new ResizeObserver(entries => {
     if (!opaque.matches) for (const {target} of entries) if (target.isConnected) apply(target);
   });
@@ -221,6 +221,7 @@ if (window.ResizeObserver && window.IntersectionObserver) {
     if (!state) return;
     document.getElementById(state.id)?.remove();
     mirrors.get(el)?.layer.remove();
+    el.classList.remove('has-mirror');
     mirrors.delete(el);
     observed.delete(el);
     el.style.removeProperty('backdrop-filter');
@@ -238,6 +239,7 @@ if (window.ResizeObserver && window.IntersectionObserver) {
     const panels = [...root.querySelectorAll(selector)];
     if (root.matches(selector)) panels.push(root);
     for (const el of panels) {
+      if (added && el.parentElement?.closest('.glass')) continue;
       if (added) visible.observe(el);
       else {
         visible.unobserve(el);
@@ -249,6 +251,11 @@ if (window.ResizeObserver && window.IntersectionObserver) {
   // Note results, comments and semester choices are rendered after page load.
   const updates = new MutationObserver(records => {
     for (const record of records) {
+      // A refreshed list can replace its wallpaper layer with new rows.
+      const mirror = mirrors.get(record.target);
+      if (mirror && !mirror.layer.isConnected && record.target.isConnected) {
+        record.target.prepend(mirror.layer);
+      }
       for (const el of record.removedNodes) track(el, false);
       for (const el of record.addedNodes) track(el, true);
     }

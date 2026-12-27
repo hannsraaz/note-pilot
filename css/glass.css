@@ -1,9 +1,9 @@
 /* NotePilot controls. Material adapted from xenitV1/liquid-glass-skill
    assets/tokens.css (MIT, see js/modules/glass.js). */
 :root {
-  --panel: rgb(255 255 255 / 49%);
-  --inset: rgb(237 244 255 / 58%);
-  --glass: rgb(249 252 255 / 76%);
+  --panel: rgb(255 255 255 / 18%);
+  --inset: rgb(235 244 255 / 29%);
+  --glass: rgb(249 252 255 / 25%);
   --rim: rgb(255 255 255 / 98%);
   --glint: rgb(255 255 255 / 44%);
   --line: rgb(40 56 86 / 13%);
@@ -15,9 +15,9 @@
   --h2-size: 1.375rem;
 }
 :root[data-theme="dark"] {
-  --panel: rgb(36 52 78 / 57%);
-  --inset: rgb(53 74 107 / 50%);
-  --glass: rgb(30 43 65 / 80%);
+  --panel: rgb(20 35 59 / 34%);
+  --inset: rgb(50 76 114 / 26%);
+  --glass: rgb(17 31 54 / 40%);
   --rim: rgb(255 255 255 / 50%);
   --glint: rgb(221 237 255 / 12%);
   --line: rgb(206 223 255 / 16%);
@@ -31,8 +31,8 @@
   isolation: isolate;
   background: var(--glass);
   border: 0;
-  -webkit-backdrop-filter: saturate(180%) blur(28px);
-  backdrop-filter: saturate(180%) blur(28px);
+  -webkit-backdrop-filter: saturate(135%) blur(.5px);
+  backdrop-filter: saturate(135%) blur(.5px);
   box-shadow: inset 0 1px var(--glint), inset 0 0 0 .5px var(--line), var(--control-shadow);
 }
 .glass::before, .glass::after {
@@ -51,7 +51,7 @@
 }
 .glass::after {
   z-index: -1;
-  background: linear-gradient(var(--glint), transparent 52%);
+  background: linear-gradient(170deg, var(--glint), transparent 22% 87%, var(--line));
 }
 
 /* Fade the scroll edge while keeping the study illustration visible. */
@@ -99,7 +99,7 @@ body::after {
 #branchPicker [data-branch], .np-mobile-nav-link { border: none; border-radius: 16px; }
 .modal-backdrop { z-index: 200; }
 .modal-card, .segments, .auth-tabs, .np-search-bar-inline { position: relative; }
-.segments, .auth-tabs { border-radius: 99px; background: color-mix(in srgb, var(--glass) 50%, var(--bg-active)); box-shadow: inset 0 1px 4px var(--line); }
+.segments, .auth-tabs { border-radius: 99px; background: var(--inset); box-shadow: inset 0 1px 4px var(--line); }
 .segments button, .auth-tabs .tab-button { border-radius: 99px; }
 .segments [aria-pressed=true], .auth-tabs .tab-button.is-active {
   background: var(--periwinkle);
@@ -156,11 +156,36 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   position: absolute;
   inset: 0;
   pointer-events: none;
+  border-radius: inherit;
   z-index: -2;
   background: var(--bg);
   overflow: hidden;
 }
 .paper-lens .study-paper { position: absolute; inset: auto; left: 0; top: 0; }
+.has-mirror:not(.glass-clear) .paper-lens { opacity: .8; }
+:is(dialog, .modal-card, .np-topbar, .toast, .loading-card).has-mirror .paper-lens { opacity: .96; }
+:is(dialog, .modal-card, .np-topbar, .toast, .loading-card).has-mirror .study-paper {
+  opacity: calc(var(--paper-opacity) * .65);
+}
+.glass .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.glass.panel, .glass .input-group, .np-topbar { text-shadow: 0 1px 3px var(--bg); }
+.glass :is(.button,.np-btn,.badge-soft,.tag-chip,.profile-avatar) { text-shadow: none; }
+.glass .input-group :is(input,select,textarea)::placeholder { color: var(--text-secondary); opacity: 1; }
+.glass :is(.button-primary,.np-btn-primary) {
+  background: color-mix(in srgb, var(--primary-hover) 88%, transparent);
+  box-shadow: inset 0 1px 2px var(--rim), inset 0 -2px 4px var(--line), 0 4px 10px #16294d20;
+}
+.glass :is(.button-primary,.np-btn-primary):hover { background: var(--primary-hover); }
+.glass .button-secondary, .glass .button-google, .glass .np-search-trigger,
+.glass .branch-switch, .glass .np-avatar-btn, .glass .input-group :is(input:not([type=checkbox]),select,textarea),
+.glass.np-search-bar-inline select, .glass .np-search-input-wrap, #subjectChoices button,
+#branchPicker.glass [data-branch] {
+  -webkit-backdrop-filter: saturate(135%) blur(.5px);
+  backdrop-filter: saturate(135%) blur(.5px);
+  box-shadow: inset 0 1px 1px var(--rim), inset 0 -1px 2px var(--line), 0 1px 4px #10244210;
+}
+.glass.modal-card, dialog.glass, #branchPicker.glass { background-color: color-mix(in srgb, var(--bg) 46%, transparent); }
+.glass.modal-card .input-group, dialog.glass, #branchPicker.glass { text-shadow: 0 1px 3px var(--bg); }
 .button-primary, .np-btn-primary {
   box-shadow: inset 0 1px var(--glint), 0 3px 10px #314a7326;
 }
@@ -174,17 +199,19 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   border-radius: var(--radius-lg);
   border: 0;
   box-shadow: inset 0 1px var(--glint), inset 0 0 0 .75px var(--line), var(--surface-shadow);
-  -webkit-backdrop-filter: saturate(160%) blur(14px);
-  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(135%) blur(.5px);
+  backdrop-filter: saturate(135%) blur(.5px);
 }
 .glass.panel::after {
-  background: linear-gradient(155deg, var(--glint), transparent 45%, transparent 80%, var(--line));
+  background: linear-gradient(155deg, var(--glint), transparent 18% 88%, var(--line));
+  box-shadow: inset 0 2px 3px var(--glint), inset 0 -2px 5px var(--line);
 }
 .glass.panel::before {
-  background: linear-gradient(135deg, var(--rim), var(--line) 45%, var(--glint) 77%, var(--rim));
+  padding: 1.5px;
+  background: linear-gradient(140deg, var(--rim), var(--glint) 22%, transparent 44%, var(--line) 65%, var(--rim));
 }
 .glass.panel:is(.welcome,.dropzone) {
-  background: color-mix(in srgb, var(--periwinkle) 15%, var(--panel));
+  background: color-mix(in srgb, var(--periwinkle) 8%, var(--panel));
 }
 .glass.dropzone { border: 1.5px dashed var(--primary); }
 .glass.dropzone:is(:hover,.is-dragover) { background: var(--accent-fill); }
@@ -204,7 +231,6 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 #subjectChoices button:not([aria-pressed=true]) {
   background: var(--inset);
   border-color: var(--line);
-  box-shadow: inset 0 1px var(--glint), inset 0 0 0 .5px var(--line), 0 2px 6px #19396308;
 }
 .glass select option { color: var(--text); background: var(--bg-elevated); }
 .glass :is(.button-google,.button-secondary):hover,
@@ -279,16 +305,23 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--opaque-fill, var(--bg-elevated)) !important; }
 }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--opaque-fill, var(--bg-elevated)) !important; }
-  .glass::before, .glass::after { display: none; }
-  .glass, .modal-backdrop, .loading-overlay, dialog::backdrop, #branchPicker::backdrop {
+/* Explicit clear previews still respect forced colors and increased contrast. */
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-glass="clear"]) .glass { background: var(--opaque-fill, var(--bg-elevated)) !important; }
+  :root:not([data-glass="clear"]) .glass::before,
+  :root:not([data-glass="clear"]) .glass::after { display: none; }
+  :root:not([data-glass="clear"]) :is(.glass, .glass *) {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
 }
+@media (prefers-contrast: more), (forced-colors: active) {
+  .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--opaque-fill, var(--bg-elevated)) !important; }
+  .glass::before, .glass::after { display: none; }
+  .glass, .glass * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
 @media (prefers-contrast: more) {
-  body::before, .study-paper { opacity: .12; }
+  .study-paper { opacity: .12; }
   :root { --text: #101725; --text-secondary: #25334b; --primary: #344f78; --line: #51607a; }
   :root[data-theme="dark"] { --text: #fff; --text-secondary: #f1f5ff; --primary: #cde4ff; --line: #bacde5; }
   .glass, .card, button, input, select, textarea { outline: 1px solid currentColor; }

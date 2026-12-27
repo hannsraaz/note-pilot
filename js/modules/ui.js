@@ -37,6 +37,7 @@ export function showToast(message, type = "info") {
   ensureUiScaffold();
   const toast = document.createElement("article");
   toast.className = `toast glass panel ${type === "success" ? "is-success" : ""} ${type === "error" ? "is-error" : ""}`.trim();
+  toast.dataset.refract = "";
   toast.textContent = message;
   toastRoot.append(toast);
 
