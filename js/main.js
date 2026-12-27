@@ -66,7 +66,7 @@ function renderRecentList(container, notes) {
     container.innerHTML = `
       <div class="np-empty-state">
         <h3>No recent uploads yet</h3>
-        <p>Upload the first PDF note to bring this section to life.</p>
+        <p>New PDFs will appear here as students upload them.</p>
       </div>`;
     return;
   }
@@ -88,7 +88,7 @@ function renderRecentList(container, notes) {
         </div>
         <span class="np-recent-time">${timeAgo(note.createdAt)}</span>
         <div class="np-recent-actions">
-          ${fileLinks.openUrl ? `<button class="np-icon-btn" type="button" aria-label="Download" onclick="event.preventDefault(); event.stopPropagation(); window.open('${escapeHtml(fileLinks.openUrl)}','_blank');">
+          ${fileLinks.openUrl ? `<button class="np-icon-btn" type="button" aria-label="Open PDF" onclick="event.preventDefault(); event.stopPropagation(); window.open('${escapeHtml(fileLinks.openUrl)}','_blank');">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>` : ""}
 
@@ -104,7 +104,7 @@ function renderTrendingSidebar(container, notes) {
   if (!container) return;
 
   if (!notes.length) {
-    container.innerHTML = `<p style="font-size:0.84rem;color:var(--text-tertiary)">No trending notes yet.</p>`;
+    container.innerHTML = `<p style="font-size:0.84rem;color:var(--text-tertiary)">No notes to rank yet.</p>`;
     return;
   }
 
@@ -113,7 +113,7 @@ function renderTrendingSidebar(container, notes) {
       <span class="np-trending-badge">PDF</span>
       <div class="np-trending-info">
         <h4>${escapeHtml(truncate(note.title || "Untitled", 32))}</h4>
-        <span>${summarizeFileSize(note.fileSize)} · ${formatNumber(note.downloadCount || note.likeCount || 0)} views</span>
+        <span>${summarizeFileSize(note.fileSize)}</span>
       </div>
     </a>
   `).join("");
@@ -156,8 +156,8 @@ function updateSemesterCounts(notes) {
 function defaultActions(note) {
   const fileLinks = getNoteFileLinks(note);
   return [
-    { label: "View Details", href: `./note.html?id=${note.id}`, variant: "button-primary" },
-    ...(fileLinks.openUrl ? [{ label: "Open PDF", href: fileLinks.openUrl, variant: "button-secondary", external: true }] : [])
+    { label: "Note details", href: `./note.html?id=${note.id}`, variant: "button-secondary" },
+    ...(fileLinks.openUrl ? [{ label: "Open PDF", href: fileLinks.openUrl, variant: "button-ghost", external: true }] : [])
   ];
 }
 
@@ -313,7 +313,7 @@ async function loadHome() {
 
   if (!browseRequest) renderNotesGrid(elements.notesGrid, browseNotes, {
     emptyTitle: "No notes in the library yet",
-    emptyText: "Share your first PDF to get started.",
+    emptyText: "Upload a PDF to share notes with your class.",
     actionsBuilder: defaultActions
   });
 

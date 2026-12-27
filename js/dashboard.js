@@ -46,7 +46,7 @@ function updateStats(uploads, savedNotes) {
 
 function uploadActions(note) {
   return [
-    { label: "Open", href: `./note.html?id=${note.id}`, variant: "button-primary" },
+    { label: "Open", href: `./note.html?id=${note.id}`, variant: "button-secondary" },
     { label: "Edit", action: "edit", noteId: note.id, variant: "button-secondary" },
     { label: "Delete", action: "delete", noteId: note.id, variant: "button-ghost" }
   ];
@@ -54,7 +54,7 @@ function uploadActions(note) {
 
 function savedActions(note) {
   return [
-    { label: "Open", href: `./note.html?id=${note.id}`, variant: "button-primary" },
+    { label: "Open", href: `./note.html?id=${note.id}`, variant: "button-secondary" },
     { label: "Unsave", action: "unsave", noteId: note.id, variant: "button-secondary" }
   ];
 }
@@ -89,13 +89,13 @@ async function loadDashboard(user) {
 
   renderNotesGrid(uploadsGrid, uploads, {
     emptyTitle: "No uploads yet",
-    emptyText: "Publish your first PDF note to start building your collection.",
+    emptyText: "Select Upload notes to share a PDF with your class.",
     actionsBuilder: uploadActions
   });
 
   renderNotesGrid(savedGrid, savedNotes, {
     emptyTitle: "No saved notes yet",
-    emptyText: "Browse the library and bookmark useful notes to keep them here.",
+    emptyText: "Select Bookmark on a note to save it here.",
     actionsBuilder: savedActions
   });
 }

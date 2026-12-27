@@ -40,10 +40,10 @@ function showAuthTab(tab) {
     button.classList.toggle("is-active", button.dataset.authTab === tab);
   });
 
-  heading.textContent = isLogin ? "Welcome back" : "Create your account";
+  heading.textContent = isLogin ? "Sign in to NotePilot" : "Create your account";
   subheading.textContent = isLogin
-    ? "Sign in to access your notes."
-    : "Save and share your study notes.";
+    ? "Access your bookmarks and PDF uploads."
+    : "Bookmark notes and share your PDFs.";
 }
 
 qsa("[data-auth-tab]").forEach((button) => {

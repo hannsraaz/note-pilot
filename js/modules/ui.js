@@ -122,8 +122,8 @@ export function renderNoteCard(note, options = {}) {
   const actions = typeof options.actionsBuilder === "function"
     ? options.actionsBuilder(note)
     : [
-        { label: "View Details", href: `./note.html?id=${note.id}`, variant: "button-primary" },
-        ...(fileLinks.openUrl ? [{ label: "Open PDF", href: fileLinks.openUrl, variant: "button-secondary", external: true }] : [])
+        { label: "Note details", href: `./note.html?id=${note.id}`, variant: "button-secondary" },
+        ...(fileLinks.openUrl ? [{ label: "Open PDF", href: fileLinks.openUrl, variant: "button-ghost", external: true }] : [])
       ];
 
   const avatarStyle = note.uploaderPhotoURL
@@ -136,8 +136,8 @@ export function renderNoteCard(note, options = {}) {
   return `
     <article class="card note-card">
       <div class="note-card-top">
-        <span class="badge-soft">${escapeHtml(note.category || "Notes")}</span>
-        <span class="tag-chip">${escapeHtml(note.semester || "Semester")}</span>
+        ${note.category ? `<span class="badge-soft">${escapeHtml(note.category)}</span>` : ""}
+        ${note.semester ? `<span class="tag-chip">${escapeHtml(note.semester)}</span>` : ""}
       </div>
       <div>
         <h3>${escapeHtml(note.title || "Untitled note")}</h3>

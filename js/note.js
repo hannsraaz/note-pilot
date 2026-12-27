@@ -119,7 +119,7 @@ async function loadNotePage() {
   const related = await fetchRelatedNotes(note);
   renderNotesGrid(relatedNotesGrid, related, {
     emptyTitle: "No related notes yet",
-    emptyText: "Upload more notes in this subject or semester to build a richer recommendation set."
+    emptyText: "Browse the library for other notes in this semester."
   });
 }
 
