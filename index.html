@@ -15,6 +15,7 @@
   <script src="./js/env.js"></script>
 </head>
 <body data-page="home">
+  <div id="studyPaper" class="study-paper" aria-hidden="true"></div>
 
   <header class="np-topbar glass" data-refract id="siteHeader"></header>
   <main class="np-layout np-main">
@@ -26,11 +27,11 @@
         <h1>NotePilot<br><span>PDF library</span></h1>
         <p class="np-hero-sub">Find college notes by subject across eight semesters, or share your own PDF.</p>
         <div class="np-hero-actions">
-          <a class="np-btn np-btn-secondary glass" data-refract href="./upload.html">
+          <a class="np-btn np-btn-secondary glass glass-clear" data-refract data-refract-source="#studyPaper" href="./upload.html">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Upload notes
           </a>
-          <a class="np-btn np-btn-primary glass" data-refract href="#browse-section">
+          <a class="np-btn np-btn-primary glass glass-clear" data-refract data-refract-source="#studyPaper" href="#browse-section">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
             Browse notes
           </a>

@@ -100,19 +100,48 @@ function buildMap(w, h, radius, bezel) {
   return canvas.toDataURL('image/png');
 }
 
+const live = isChromium() && CSS.supports('backdrop-filter', 'url(#lens)');
+const mirrors = new Map();
+function alignMirrors() {
+  for (const [el, { source, copy }] of mirrors) {
+    const rect = el.getBoundingClientRect();
+    const paper = source.getBoundingClientRect();
+    copy.style.width = paper.width + 'px';
+    copy.style.height = paper.height + 'px';
+    copy.style.transform = `translate(${paper.left - rect.left}px, ${paper.top - rect.top}px)`;
+  }
+}
+
+function mirrorPaper(el, id) {
+  const source = document.querySelector(el.dataset.refractSource);
+  if (!source) return;
+  const layer = document.createElement('span');
+  layer.className = 'paper-lens';
+  layer.setAttribute('aria-hidden', 'true');
+  const copy = source.cloneNode(false);
+  copy.removeAttribute('id');
+  layer.append(copy);
+  el.prepend(layer);
+  layer.style.filter = `url(#${id}) blur(.5px) saturate(135%)`;
+  mirrors.set(el, { source, copy, layer });
+  alignMirrors();
+}
+
 // Use one displacement pass per visible surface.
 function apply(el) {
   const w = el.offsetWidth, h = el.offsetHeight;
   if (w < 8 || h < 8) return;
   const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
   const bezel = Math.min(18, Math.max(8, radius / 2), h * .32);
-  const scale = Math.round(bezel * 1.4);
+  const clear = el.classList.contains('glass-clear');
+  const scale = Math.round(bezel * (clear ? 1.65 : 1.4));
   const key = [w, h, radius].join('|');
   const state = observed.get(el);
   if (state?.key === key) return;
   var id = state ? state.id : 'lg-refract-' + (++count);
   var old = document.getElementById(id);
   if (old) old.remove();
+  mirrors.get(el)?.layer.remove();
 
   var filter = document.createElementNS(SVG_NS, 'filter');
   filter.setAttribute('id', id);
@@ -142,18 +171,44 @@ function apply(el) {
   // curves (capsule ends, corners) instead of pinching into a dark knot.
   node('feGaussianBlur', { in: 'raw', stdDeviation: Math.max(1.5, bezel * 0.25).toFixed(1), result: 'map' });
 
+  // Blur the source before displacing it so the rim remains distinct.
+  const blur = el.classList.contains('panel') ? 5 : 9;
+  if (!clear) node('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: blur, result: 'soft' });
+  // Only the clear capsules need the skill's three-channel rim dispersion.
+  if (clear) {
+    for (const [i, channel] of ['r', 'g', 'b'].entries()) {
+      node('feDisplacementMap', {
+        in: 'SourceGraphic', in2: 'map', scale: scale * (1 - .04 * i),
+        xChannelSelector: 'R', yChannelSelector: 'G', result: 'shift-' + channel
+      });
+      const matrix = Array(20).fill(0);
+      matrix[i * 6] = matrix[18] = 1;
+      node('feColorMatrix', { in: 'shift-' + channel, type: 'matrix', values: matrix.join(' '), result: channel });
+    }
+    const add = { operator: 'arithmetic', k2: 1, k3: 1 };
+    node('feComposite', { ...add, in: 'r', in2: 'g', result: 'rg' });
+    node('feComposite', { ...add, in: 'rg', in2: 'b' });
+  } else {
     node('feDisplacementMap', {
-      in: 'SourceGraphic', in2: 'map', scale: scale,
-      xChannelSelector: 'R', yChannelSelector: 'G'
+      in: 'soft', in2: 'map', scale, xChannelSelector: 'R', yChannelSelector: 'G'
     });
+  }
   ensureDefs().appendChild(filter);
-  const blur = el.classList.contains('panel') ? 10 : 12;
-  el.style.backdropFilter = `url(#${id}) blur(${blur}px) saturate(175%)`;
+  if (live) {
+    el.style.backdropFilter = `url(#${id}) blur(.5px) saturate(${clear ? 135 : 160}%)`;
+  } else {
+    mirrorPaper(el, id);
+  }
   observed.set(el, { id, key });
 }
 
-// Live backdrops only. Never clone forms or user data to simulate glass.
-if (isChromium() && window.ResizeObserver && window.IntersectionObserver && CSS.supports('backdrop-filter', 'url(#lens)')) {
+if (window.ResizeObserver && window.IntersectionObserver) {
+  const selector = live ? '[data-refract]' : '[data-refract-source]';
+  if (!live) {
+    window.addEventListener('scroll', alignMirrors, { passive: true });
+    window.addEventListener('resize', alignMirrors);
+    document.fonts.ready.then(alignMirrors);
+  }
 
   const opaque = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
   const resize = new ResizeObserver(entries => {
@@ -165,6 +220,8 @@ if (isChromium() && window.ResizeObserver && window.IntersectionObserver && CSS.
     const state = observed.get(el);
     if (!state) return;
     document.getElementById(state.id)?.remove();
+    mirrors.get(el)?.layer.remove();
+    mirrors.delete(el);
     observed.delete(el);
     el.style.removeProperty('backdrop-filter');
   }
@@ -178,8 +235,8 @@ if (isChromium() && window.ResizeObserver && window.IntersectionObserver && CSS.
 
   function track(root, added) {
     if (root.nodeType !== Node.ELEMENT_NODE) return;
-    const panels = [...root.querySelectorAll('[data-refract]')];
-    if (root.matches('[data-refract]')) panels.push(root);
+    const panels = [...root.querySelectorAll(selector)];
+    if (root.matches(selector)) panels.push(root);
     for (const el of panels) {
       if (added) visible.observe(el);
       else {

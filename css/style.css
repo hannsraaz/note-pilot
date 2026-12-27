@@ -99,7 +99,7 @@ body {
 }
 
 /* Keep the illustration behind the page, independent of its scroll length. */
-body::before {
+body::before, .study-paper {
   content: "";
   position: fixed;
   inset: 0;
@@ -109,12 +109,28 @@ body::before {
   opacity: var(--paper-opacity);
   mask-image: linear-gradient(to right, #0006 35%, #000);
 }
-body[data-page="home"]::before {
-  background-position: right top;
-  mask-image: radial-gradient(ellipse 58% 330px at 92% 190px, #000 48%, #0004 86%);
+body[data-page="home"]::before { content: none; }
+.study-paper {
+  background-position: 74% top;
+  mask-image: radial-gradient(ellipse 58% 330px at 92% 190px, #000 48%, #0004 86%),
+    radial-gradient(ellipse 450px 125px at 12% 405px, #000d, transparent);
+}
+/* Continue the paper ruling across the blank part of the desktop crop. */
+@media (min-width: 901px) {
+  .study-paper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--primary) 1px, transparent 1px),
+                linear-gradient(var(--primary) 1px, transparent 1px);
+    background-size: 36px 36px;
+    background-position: 10px 25px;
+    opacity: .24;
+    mask-image: radial-gradient(ellipse 360px 105px at max(215px, 50% - 440px) 398px, black, transparent);
+  }
 }
 @media (max-width: 900px) {
-  body::before, body[data-page="home"]::before {
+  body::before, .study-paper {
     background-position: right top;
     background-size: auto 100%;
     mask-image: linear-gradient(to right, #0002 30%, #0007);

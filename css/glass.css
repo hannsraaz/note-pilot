@@ -115,29 +115,52 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 #libraryBranch { color: var(--link); font-size: .9375rem; }
 .np-hero-sub { line-height: 1.5; }
 .np-hero-actions .np-btn, .button { font-weight: 600; }
-/* Tinted lenses retain the primary and secondary action hierarchy. */
-.np-hero-actions .glass {
+/* The image bends below the tint. Labels never pass through the filter. */
+.np-hero-actions .glass-clear {
   position: relative;
+  overflow: hidden;
+  min-height: 48px;
   --tint: var(--terracotta);
   --opaque-fill: color-mix(in srgb, var(--tint) 25%, var(--bg-elevated));
-  --lens: color-mix(in srgb, var(--tint) 30%, var(--panel));
+  --lens: color-mix(in srgb, var(--terracotta) 18%, transparent);
   border: 0;
-  box-shadow: inset 0 1px 2px var(--rim), inset 0 -2px 5px var(--line),
-    0 0 0 1px color-mix(in srgb, var(--tint) 50%, transparent),
-    0 5px 14px color-mix(in srgb, var(--tint) 20%, transparent);
+  -webkit-backdrop-filter: blur(.5px) saturate(135%);
+  backdrop-filter: blur(.5px) saturate(135%);
+  box-shadow: inset 0 1px 2px var(--rim), inset 0 -2px 4px var(--line),
+    0 1px 2px #14274633, 0 6px 14px #16294d20;
 }
 .np-hero-actions .np-btn-primary {
   --tint: var(--primary);
   --opaque-fill: var(--primary);
-  --lens: color-mix(in srgb, var(--primary-hover) 82%, transparent);
+  --lens: rgb(37 68 115 / 78%);
 }
-.np-hero .np-hero-actions .glass { background: var(--lens); }
-.np-hero .np-hero-actions .glass:hover {
-  background: color-mix(in srgb, var(--lens) 80%, var(--tint));
+:root[data-theme="dark"] .np-hero-actions .np-btn-secondary {
+  --lens: color-mix(in srgb, var(--terracotta) 17%, rgb(16 26 43 / 44%));
 }
-.np-hero-actions .glass::after {
-  background: linear-gradient(180deg, var(--glint), transparent 34%, transparent 73%, var(--glint));
+:root[data-theme="dark"] .np-hero-actions .np-btn-primary {
+  --lens: rgb(174 208 247 / 81%);
 }
+.np-hero .np-hero-actions .glass-clear { background: transparent; }
+.np-hero-actions .glass-clear::before {
+  padding: 1.5px;
+  background: linear-gradient(150deg, white, var(--glint) 27%, transparent 47%, var(--rim) 91%);
+}
+.np-hero-actions .glass-clear::after {
+  background: linear-gradient(165deg, var(--glint), transparent 24% 75%, var(--glint)), var(--lens);
+  box-shadow: inset 0 2px 3px var(--glint), inset 0 -2px 4px var(--line);
+}
+.np-hero-actions .glass-clear:hover::after { background-color: color-mix(in srgb, var(--lens) 83%, var(--tint)); }
+
+/* Mirror only the wallpaper, never the interactive part of the page. */
+.paper-lens {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+  background: var(--bg);
+  overflow: hidden;
+}
+.paper-lens .study-paper { position: absolute; inset: auto; left: 0; top: 0; }
 .button-primary, .np-btn-primary {
   box-shadow: inset 0 1px var(--glint), 0 3px 10px #314a7326;
 }
@@ -265,7 +288,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   }
 }
 @media (prefers-contrast: more) {
-  body::before { opacity: .12; }
+  body::before, .study-paper { opacity: .12; }
   :root { --text: #101725; --text-secondary: #25334b; --primary: #344f78; --line: #51607a; }
   :root[data-theme="dark"] { --text: #fff; --text-secondary: #f1f5ff; --primary: #cde4ff; --line: #bacde5; }
   .glass, .card, button, input, select, textarea { outline: 1px solid currentColor; }
