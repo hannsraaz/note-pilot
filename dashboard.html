@@ -10,12 +10,14 @@
   <meta name="api-base-url" content="https://note-pilot-api.hannsraaz.workers.dev">
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
   <link rel="stylesheet" href="./css/style.css">
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="./css/account.css">
+  <link rel="stylesheet" href="./css/glass.css">
+  <script type="module" src="./js/modules/glass.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="./js/env.js"></script>
 </head>
 <body data-page="dashboard">
-  <header class="np-topbar" id="siteHeader"></header>
+  <header class="np-topbar glass" data-refract id="siteHeader"></header>
   <main class="workspace" hidden>
     <section class="welcome">
       <div class="identity">
@@ -37,7 +39,7 @@
     <section aria-labelledby="collectionHeading">
       <div class="collection-head">
         <h2 id="collectionHeading">My notes</h2>
-        <div class="segments" role="group" aria-label="Choose collection">
+        <div class="segments glass" data-refract role="group" aria-label="Choose collection">
           <button aria-controls="uploadsGrid" aria-pressed="true">My uploads</button>
           <button aria-controls="savedGrid" aria-pressed="false">Saved notes</button>
         </div>
@@ -56,7 +58,7 @@
   </main>
 
   <div id="editModal" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card">
+    <div class="modal-card glass" data-refract>
       <div class="modal-header">
         <div>
           <h3>Edit note details</h3>

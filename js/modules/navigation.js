@@ -82,7 +82,7 @@ export function initNavigation(user, onLogout) {
     </div>
   `;
   document.body.insertAdjacentHTML("beforeend", `
-  <dialog id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
+  <dialog class="glass" data-refract id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
     <button class="np-icon-btn branch-close" aria-label="Close branch picker" type="button">×</button>
     <h2 id="branchTitle">Which branch are you looking for?</h2>
     <p id="branchHelp">Choose a library to explore. You can change branches anytime.</p>
@@ -91,7 +91,7 @@ export function initNavigation(user, onLogout) {
         <span>${code}</span><strong>${name}</strong><i aria-hidden="true">→</i>
       </button>`).join("")}
   </dialog>
-  <dialog class="np-search-modal-content" id="searchModal" aria-label="Search notes">
+  <dialog class="np-search-modal-content glass" data-refract id="searchModal" aria-label="Search notes">
     <form action="./index.html#browse-section" method="get">
       <div class="np-search-modal-input-wrap">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -100,7 +100,7 @@ export function initNavigation(user, onLogout) {
       </div>
     </form>
   </dialog>
-  <dialog class="np-mobile-drawer" id="mobileDrawer" aria-label="Navigation">
+  <dialog class="np-mobile-drawer glass" data-refract id="mobileDrawer" aria-label="Navigation">
     <div class="np-mobile-drawer-header">
       <a class="np-logo" href="./index.html" aria-label="NotePilot home">
         <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>

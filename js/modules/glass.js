@@ -1,0 +1,172 @@
+/* Adapted from xenitV1/liquid-glass-skill, assets/refraction.js and tokens.css.
+MIT License
+
+Copyright (c) 2026 Xenit (Mehmet)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+var SVG_NS = 'http://www.w3.org/2000/svg';
+var count = 0;
+var defs = null;
+var observed = new WeakMap();
+
+function isChromium() {
+  var brands = navigator.userAgentData && navigator.userAgentData.brands;
+  if (brands && brands.some(function (b) { return /Chromium/.test(b.brand); })) return true;
+  // Fallback for engines without userAgentData: Chrome UA, not Safari/Firefox
+  var ua = navigator.userAgent;
+  return /Chrome\/\d+/.test(ua) && !/Firefox|FxiOS|EdgiOS|CriOS/.test(ua);
+}
+
+function ensureDefs() {
+  if (defs) return defs;
+  var svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  defs = document.createElementNS(SVG_NS, 'defs');
+  svg.appendChild(defs);
+  document.body.appendChild(svg);
+  return defs;
+}
+
+/* Signed distance from a point to a rounded rectangle centred at 0,0.
+   Negative inside. Also returns the outward normal. */
+function roundedRectField(x, y, hw, hh, r) {
+  var ax = Math.abs(x), ay = Math.abs(y);
+  var qx = ax - (hw - r), qy = ay - (hh - r);
+  var sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1;
+  var dist, nx, ny;
+  if (qx > 0 && qy > 0) {
+    var len = Math.sqrt(qx * qx + qy * qy) || 1;
+    dist = len - r;
+    nx = (qx / len) * sx; ny = (qy / len) * sy;
+  } else if (qx > qy) {
+    dist = qx - r; nx = sx; ny = 0;
+  } else {
+    dist = qy - r; nx = 0; ny = sy;
+  }
+  return { d: dist, nx: nx, ny: ny };
+}
+
+/* Draw the displacement map. Red = x shift, green = y shift, 128 = none. */
+function buildMap(w, h, radius, bezel) {
+  var canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  var ctx = canvas.getContext('2d');
+  var img = ctx.createImageData(w, h);
+  var data = img.data;
+  var hw = w / 2, hh = h / 2;
+  for (var py = 0; py < h; py++) {
+    for (var px = 0; px < w; px++) {
+      var x = px + 0.5 - hw, y = py + 0.5 - hh;
+      var f = roundedRectField(x, y, hw, hh, radius);
+      var inside = -f.d;                    // distance in from the outline
+      var vx = 0, vy = 0;
+      if (inside < bezel && inside > -1) {
+        // 1 at the outline, 0 at the inner edge of the bezel. The curve is
+        // steep near the outline, like the rim of a thick convex lens.
+        var t = 1 - Math.max(0, inside) / bezel;
+        var m = t * t * (3 - 2 * t);        // smoothstep
+        m = Math.pow(m, 1.6);
+        vx = -f.nx * m;                     // sample inward
+        vy = -f.ny * m;
+      }
+      var i = (py * w + px) * 4;
+      data[i] = Math.round(128 + Math.max(-1, Math.min(1, vx)) * 127);
+      data[i + 1] = Math.round(128 + Math.max(-1, Math.min(1, vy)) * 127);
+      data[i + 2] = 128;
+      data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+// Use a single displacement pass for the live toolbar and floating controls.
+function apply(el) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (w < 8 || h < 8) return;
+  const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
+  const bezel = Math.min(18, Math.max(8, radius / 2), h * .32);
+  const scale = Math.round(bezel * 1.4);
+  const key = [w, h, radius].join('|');
+  const state = observed.get(el);
+  if (state?.key === key) return;
+  var id = state ? state.id : 'lg-refract-' + (++count);
+  var old = document.getElementById(id);
+  if (old) old.remove();
+
+  var filter = document.createElementNS(SVG_NS, 'filter');
+  filter.setAttribute('id', id);
+  filter.setAttribute('x', '0');
+  filter.setAttribute('y', '0');
+  filter.setAttribute('width', String(w));
+  filter.setAttribute('height', String(h));
+  filter.setAttribute('filterUnits', 'userSpaceOnUse');
+  filter.setAttribute('color-interpolation-filters', 'sRGB');
+
+  function node(tag, attrs) {
+    var n = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
+    filter.appendChild(n);
+    return n;
+  }
+
+  node('feImage', {
+    href: buildMap(w, h, radius, bezel),
+    x: 0, y: 0, width: w, height: h,
+    preserveAspectRatio: 'none',
+    result: 'raw'
+  });
+  // Soften the map a little so the pull changes smoothly where the outline
+  // curves (capsule ends, corners) instead of pinching into a dark knot.
+  node('feGaussianBlur', { in: 'raw', stdDeviation: Math.max(1.5, bezel * 0.25).toFixed(1), result: 'map' });
+
+    node('feDisplacementMap', {
+      in: 'SourceGraphic', in2: 'map', scale: scale,
+      xChannelSelector: 'R', yChannelSelector: 'G'
+    });
+  ensureDefs().appendChild(filter);
+  el.style.backdropFilter = 'url(#' + id + ') blur(12px) saturate(175%)';
+  observed.set(el, { id, key });
+}
+
+// Live backdrops only. Never clone forms or user data to simulate glass.
+if (isChromium() && window.ResizeObserver && CSS.supports('backdrop-filter', 'url(#lens)')) {
+
+  const observer = new ResizeObserver(entries => entries.forEach(entry => apply(entry.target)));
+  const opaque = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+  function refresh() {
+    observer.disconnect();
+    for (const el of document.querySelectorAll('[data-refract]')) {
+      if (!opaque.matches) {
+        observer.observe(el);
+      } else {
+        const state = observed.get(el);
+        if (state) document.getElementById(state.id)?.remove();
+        observed.delete(el);
+        el.style.removeProperty('backdrop-filter');
+      }
+    }
+  }
+  opaque.addEventListener('change', refresh);
+  window.addEventListener('DOMContentLoaded', refresh, { once: true });
+}

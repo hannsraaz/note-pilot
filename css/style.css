@@ -32,7 +32,7 @@
   --danger: var(--terracotta);
   --warning: var(--gold);
   --paper: url("../assets/study-background.png");
-  --paper-opacity: .65;
+  --paper-opacity: .84;
 
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
@@ -75,7 +75,7 @@
   --primary-text: var(--slate);
   --accent-fill: #283B56;
   --paper: url("../assets/study-background-dark.png");
-  --paper-opacity: .55;
+  --paper-opacity: .76;
 
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
@@ -111,7 +111,7 @@ body::before {
 }
 body[data-page="home"]::before {
   background-position: right top;
-  mask-image: radial-gradient(ellipse 60% 340px at 95% 180px, #000 45%, #0004 90%);
+  mask-image: radial-gradient(ellipse 58% 330px at 92% 190px, #000 48%, #0004 86%);
 }
 @media (max-width: 900px) {
   body::before, body[data-page="home"]::before {

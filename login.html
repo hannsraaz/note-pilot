@@ -11,10 +11,12 @@
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/account.css">
+  <link rel="stylesheet" href="./css/glass.css">
+  <script type="module" src="./js/modules/glass.js"></script>
   <script src="./js/env.js"></script>
 </head>
 <body data-page="login">
-  <header class="np-topbar" id="siteHeader"></header>
+  <header class="np-topbar glass" data-refract id="siteHeader"></header>
   <main class="sign-in">
     <section class="auth-panel card">
       <img src="./assets/notebook.svg" alt="" class="login-art">
@@ -23,7 +25,7 @@
         <p id="authSubheading">Access your bookmarks and PDF uploads.</p>
       </div>
 
-      <div class="auth-tabs">
+      <div class="auth-tabs glass" data-refract>
         <button class="tab-button is-active" type="button" aria-pressed="true" data-auth-tab="login">Sign in</button>
         <button class="tab-button" type="button" aria-pressed="false" data-auth-tab="signup">Create account</button>
       </div>

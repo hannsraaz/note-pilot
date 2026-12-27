@@ -10,12 +10,14 @@
   <meta name="api-base-url" content="https://note-pilot-api.hannsraaz.workers.dev">
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
   <link rel="stylesheet" href="./css/style.css">
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="./css/account.css">
+  <link rel="stylesheet" href="./css/glass.css">
+  <script type="module" src="./js/modules/glass.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="./js/env.js"></script>
 </head>
 <body data-page="upload">
-  <header class="np-topbar" id="siteHeader"></header>
+  <header class="np-topbar glass" data-refract id="siteHeader"></header>
   <main class="workspace" hidden>
     <h1>Upload notes</h1>
     <p class="lead">Share one or more PDFs with students in your semester.</p>
