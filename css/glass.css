@@ -115,7 +115,29 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 #libraryBranch { color: var(--link); font-size: .9375rem; }
 .np-hero-sub { line-height: 1.5; }
 .np-hero-actions .np-btn, .button { font-weight: 600; }
-.np-hero .np-btn-secondary { box-shadow: var(--surface-shadow); }
+/* Tinted lenses retain the primary and secondary action hierarchy. */
+.np-hero-actions .glass {
+  position: relative;
+  --tint: var(--terracotta);
+  --opaque-fill: color-mix(in srgb, var(--tint) 25%, var(--bg-elevated));
+  --lens: color-mix(in srgb, var(--tint) 30%, var(--panel));
+  border: 0;
+  box-shadow: inset 0 1px 2px var(--rim), inset 0 -2px 5px var(--line),
+    0 0 0 1px color-mix(in srgb, var(--tint) 50%, transparent),
+    0 5px 14px color-mix(in srgb, var(--tint) 20%, transparent);
+}
+.np-hero-actions .np-btn-primary {
+  --tint: var(--primary);
+  --opaque-fill: var(--primary);
+  --lens: color-mix(in srgb, var(--primary-hover) 82%, transparent);
+}
+.np-hero .np-hero-actions .glass { background: var(--lens); }
+.np-hero .np-hero-actions .glass:hover {
+  background: color-mix(in srgb, var(--lens) 80%, var(--tint));
+}
+.np-hero-actions .glass::after {
+  background: linear-gradient(180deg, var(--glint), transparent 34%, transparent 73%, var(--glint));
+}
 .button-primary, .np-btn-primary {
   box-shadow: inset 0 1px var(--glint), 0 3px 10px #314a7326;
 }
@@ -232,10 +254,10 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   .np-topbar-inner { padding-left: 10px; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--bg-elevated) !important; }
+  .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--opaque-fill, var(--bg-elevated)) !important; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--bg-elevated) !important; }
+  .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--opaque-fill, var(--bg-elevated)) !important; }
   .glass::before, .glass::after { display: none; }
   .glass, .modal-backdrop, .loading-overlay, dialog::backdrop, #branchPicker::backdrop {
     -webkit-backdrop-filter: none !important;
