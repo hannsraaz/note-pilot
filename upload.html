@@ -24,13 +24,13 @@
     <form id="uploadForm">
       <div class="file-column">
         <input id="pdfFile" name="pdfFile" type="file" accept="application/pdf" multiple hidden>
-        <button id="dropzone" class="dropzone" type="button">
+        <button id="dropzone" class="dropzone glass panel" data-refract type="button">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8M12 21V10m-4 4 4-4 4 4"/></svg>
           <strong id="selectedFileName">Drop PDFs here</strong>
           <span id="chooseFile">Choose files</span>
           <small>PDF only · Up to 25 MB each</small>
         </button>
-        <section class="card preview">
+        <section class="card preview glass panel" data-refract>
           <h2>Library preview</h2>
           <div class="preview-cover">
             <span id="previewCategory"></span>
@@ -39,14 +39,14 @@
           </div>
           <div class="preview-meta"><span id="previewSemester"></span><span id="previewSize">PDF</span></div>
         </section>
-        <section id="uploadStatus" class="card status-card" role="status" hidden>
+        <section id="uploadStatus" class="card status-card glass panel" data-refract role="status" hidden>
           <h3 id="storageStatusTitle"></h3>
           <p id="storageStatusText"></p>
           <div class="progress-shell"><div id="uploadProgressBar" class="progress-bar"></div></div>
           <div id="uploadProgressText" class="progress-copy"></div>
         </section>
       </div>
-      <section class="card details">
+      <section class="card details glass panel" data-refract>
         <h2>Note details</h2>
         <section id="bulkFiles" hidden>
           <h3>One note per PDF</h3>

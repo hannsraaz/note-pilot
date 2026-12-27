@@ -61,7 +61,7 @@ function renderRecentList(container, notes) {
 
   if (!notes.length) {
     container.innerHTML = `
-      <div class="np-empty-state">
+      <div class="np-empty-state glass panel" data-refract>
         <h3>No recent uploads yet</h3>
         <p>New PDFs will appear here as students upload them.</p>
       </div>`;
@@ -314,7 +314,7 @@ function loadHome(summaryOnly = !!browseRequest) {
 populateCommonSelects();
 const semesterRow = qs("#semesterRow");
 semesterRow.innerHTML = SEMESTERS.map((semester, index) => `
-  <a class="np-semester-card" href="#browse-section" data-semester="${semester}">
+  <a class="np-semester-card glass panel" data-refract href="#browse-section" data-semester="${semester}">
     <i aria-hidden="true"></i>
     <strong>${semester}</strong>
     <span id="sem${index + 1}Count">—</span>

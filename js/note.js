@@ -243,7 +243,7 @@ initShellPage({
       const safeErrorMessage = escapeHtml(error?.message || String(error || "An unexpected error occurred."));
       showToast(error?.message || "An unexpected error occurred.", "error");
       qs(".note-page").innerHTML = `
-        <div class="empty-state">
+        <div class="empty-state glass panel" data-refract>
           <h3>Unable to load this note</h3>
           <p>${safeErrorMessage}</p>
         </div>

@@ -23,7 +23,7 @@ function ensureUiScaffold() {
     loadingOverlay = document.createElement("div");
     loadingOverlay.className = "loading-overlay";
     loadingOverlay.innerHTML = `
-      <div class="loading-card">
+      <div class="loading-card glass panel" data-refract>
         <div class="spinner"></div>
         <h3>Working on it</h3>
         <p id="loadingMessage">Please wait a moment.</p>
@@ -36,7 +36,7 @@ function ensureUiScaffold() {
 export function showToast(message, type = "info") {
   ensureUiScaffold();
   const toast = document.createElement("article");
-  toast.className = `toast ${type === "success" ? "is-success" : ""} ${type === "error" ? "is-error" : ""}`.trim();
+  toast.className = `toast glass panel ${type === "success" ? "is-success" : ""} ${type === "error" ? "is-error" : ""}`.trim();
   toast.textContent = message;
   toastRoot.append(toast);
 
@@ -134,7 +134,7 @@ export function renderNoteCard(note, options = {}) {
     : escapeHtml(getInitials(note.uploaderName || "Student"));
 
   return `
-    <article class="card note-card">
+    <article class="card note-card glass panel" data-refract>
       <div class="note-card-top">
         ${note.category ? `<span class="badge-soft">${escapeHtml(note.category)}</span>` : ""}
         ${note.semester ? `<span class="tag-chip">${escapeHtml(note.semester)}</span>` : ""}
@@ -176,7 +176,7 @@ export function renderNotesGrid(container, notes, options = {}) {
 
   if (!notes.length) {
     container.innerHTML = `
-      <div class="empty-state">
+      <div class="empty-state glass panel" data-refract>
         <h3>${escapeHtml(options.emptyTitle || "No notes found")}</h3>
         <p>${escapeHtml(options.emptyText || "Try another search or upload the first note for this space.")}</p>
       </div>
@@ -194,7 +194,7 @@ export function renderComments(container, comments, currentUserId) {
 
   if (!comments.length) {
     container.innerHTML = `
-      <div class="empty-state compact">
+      <div class="empty-state compact glass panel" data-refract>
         <h3>No comments yet</h3>
         <p>Be the first person to add context or study tips for this note.</p>
       </div>
@@ -204,7 +204,7 @@ export function renderComments(container, comments, currentUserId) {
 
   container.innerHTML = comments
     .map((comment) => `
-      <article class="card comment-item">
+      <article class="card comment-item glass panel" data-refract>
         <div class="comment-item-header">
           <div class="comment-author">
             <div class="profile-avatar">${escapeHtml(getInitials(comment.userName || "Student"))}</div>

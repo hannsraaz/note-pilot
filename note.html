@@ -17,7 +17,7 @@
 <body data-page="note">
   <header class="np-topbar glass" data-refract id="siteHeader"></header>
   <main class="page note-page">
-    <section class="card note-hero">
+    <section class="card note-hero glass panel" data-refract>
       <div>
         <span id="noteBadge" class="badge-soft">Loading...</span>
         <h1 id="noteTitle">Note details</h1>
@@ -33,16 +33,16 @@
     </section>
 
     <section class="note-layout">
-      <section class="note-preview" aria-labelledby="previewHeading">
+      <section class="note-preview glass panel" data-refract aria-labelledby="previewHeading">
         <h2 id="previewHeading">PDF preview</h2>
-        <div id="previewFallback" class="empty-state compact hidden">
+        <div id="previewFallback" class="empty-state compact hidden glass panel" data-refract>
           <h3>Preview unavailable</h3>
           <p>Select Open PDF or Download PDF to read these notes.</p>
         </div>
         <iframe id="notePreviewFrame" title="PDF preview" loading="lazy"></iframe>
       </section>
 
-      <aside class="card detail-card np-section" aria-labelledby="detailsHeading">
+      <aside class="card detail-card np-section glass panel" data-refract aria-labelledby="detailsHeading">
         <section>
           <h2 id="detailsHeading">Note details</h2>
           <div class="detail-list">
@@ -75,7 +75,7 @@
 
     <section class="section-block">
       <h2>Comments</h2>
-      <form id="commentForm" class="card comment-form">
+      <form id="commentForm" class="card comment-form glass panel" data-refract>
         <label class="input-group">
           <span>Add a comment</span>
           <textarea id="commentText" rows="4" placeholder="Share context, corrections, or extra tips for this note." required></textarea>

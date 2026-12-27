@@ -100,7 +100,7 @@ function buildMap(w, h, radius, bezel) {
   return canvas.toDataURL('image/png');
 }
 
-// Use a single displacement pass for the live toolbar and floating controls.
+// Use one displacement pass per visible surface.
 function apply(el) {
   const w = el.offsetWidth, h = el.offsetHeight;
   if (w < 8 || h < 8) return;
@@ -130,8 +130,10 @@ function apply(el) {
     return n;
   }
 
+  // Bound map generation even for tall PDF previews or large upload forms.
+  const ratio = Math.min(1, Math.sqrt(120000 / (w * h)), 2048 / Math.max(w, h));
   node('feImage', {
-    href: buildMap(w, h, radius, bezel),
+    href: buildMap(Math.ceil(w * ratio), Math.ceil(h * ratio), radius * ratio, bezel * ratio),
     x: 0, y: 0, width: w, height: h,
     preserveAspectRatio: 'none',
     result: 'raw'
@@ -145,27 +147,60 @@ function apply(el) {
       xChannelSelector: 'R', yChannelSelector: 'G'
     });
   ensureDefs().appendChild(filter);
-  el.style.backdropFilter = 'url(#' + id + ') blur(12px) saturate(175%)';
+  const blur = el.classList.contains('panel') ? 10 : 12;
+  el.style.backdropFilter = `url(#${id}) blur(${blur}px) saturate(175%)`;
   observed.set(el, { id, key });
 }
 
 // Live backdrops only. Never clone forms or user data to simulate glass.
-if (isChromium() && window.ResizeObserver && CSS.supports('backdrop-filter', 'url(#lens)')) {
+if (isChromium() && window.ResizeObserver && window.IntersectionObserver && CSS.supports('backdrop-filter', 'url(#lens)')) {
 
-  const observer = new ResizeObserver(entries => entries.forEach(entry => apply(entry.target)));
   const opaque = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
-  function refresh() {
-    observer.disconnect();
-    for (const el of document.querySelectorAll('[data-refract]')) {
-      if (!opaque.matches) {
-        observer.observe(el);
-      } else {
-        const state = observed.get(el);
-        if (state) document.getElementById(state.id)?.remove();
-        observed.delete(el);
-        el.style.removeProperty('backdrop-filter');
+  const resize = new ResizeObserver(entries => {
+    if (!opaque.matches) for (const {target} of entries) if (target.isConnected) apply(target);
+  });
+
+  function release(el) {
+    resize.unobserve(el);
+    const state = observed.get(el);
+    if (!state) return;
+    document.getElementById(state.id)?.remove();
+    observed.delete(el);
+    el.style.removeProperty('backdrop-filter');
+  }
+
+  const visible = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (isIntersecting && target.isConnected && !opaque.matches) resize.observe(target);
+      else release(target);
+    }
+  }, { rootMargin: '160px' });
+
+  function track(root, added) {
+    if (root.nodeType !== Node.ELEMENT_NODE) return;
+    const panels = [...root.querySelectorAll('[data-refract]')];
+    if (root.matches('[data-refract]')) panels.push(root);
+    for (const el of panels) {
+      if (added) visible.observe(el);
+      else {
+        visible.unobserve(el);
+        release(el);
       }
     }
+  }
+
+  // Note results, comments and semester choices are rendered after page load.
+  const updates = new MutationObserver(records => {
+    for (const record of records) {
+      for (const el of record.removedNodes) track(el, false);
+      for (const el of record.addedNodes) track(el, true);
+    }
+  });
+  function refresh() {
+    updates.disconnect();
+    visible.disconnect();
+    track(document.body, !opaque.matches);
+    if (!opaque.matches) updates.observe(document.body, { childList: true, subtree: true });
   }
   opaque.addEventListener('change', refresh);
   window.addEventListener('DOMContentLoaded', refresh, { once: true });
