@@ -1072,14 +1072,6 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .tag-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-.google-mark {
-  width: 1.7rem; height: 1.7rem;
-  display: inline-grid; place-items: center;
-  border-radius: var(--radius-full);
-  background: var(--text);
-  color: var(--bg-elevated); font-size: var(--body-size);
-}
-
 .profile-avatar {
   width: 2.1rem; height: 2.1rem;
   border-radius: var(--radius-md);
