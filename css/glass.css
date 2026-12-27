@@ -305,7 +305,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--opaque-fill, var(--bg-elevated)) !important; }
 }
-/* Explicit clear previews still respect forced colors and increased contrast. */
+/* Clear glass still respects forced colors and increased contrast. */
 @media (prefers-reduced-transparency: reduce) {
   :root:not([data-glass="clear"]) .glass { background: var(--opaque-fill, var(--bg-elevated)) !important; }
   :root:not([data-glass="clear"]) .glass::before,
