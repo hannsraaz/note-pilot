@@ -2,7 +2,6 @@ import { getInitials } from "./utils.js";
 import { initTheme, toggleTheme } from "./theme.js";
 
 const items = [
-  ["home", "Notes", "./index.html"],
   ["library", "Library", "#browse-section"],
   ["semesters", "Semesters", "#semester-section"],
   ["upload", "Upload", "./upload.html"]
@@ -52,7 +51,7 @@ export function initNavigation(user, onLogout) {
   header.innerHTML = `
     <div class="np-topbar-inner">
       <div class="np-topbar-left">
-        <a class="np-logo" href="./index.html">
+        <a class="np-logo" href="./index.html" aria-label="NotePilot home">
           <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
           <span>NotePilot</span>
         </a>
@@ -92,10 +91,10 @@ export function initNavigation(user, onLogout) {
   </dialog>
   <dialog class="np-mobile-drawer" id="mobileDrawer" aria-label="Navigation">
     <div class="np-mobile-drawer-header">
-      <span class="np-logo">
+      <a class="np-logo" href="./index.html" aria-label="NotePilot home">
         <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
         <span>NotePilot</span>
-      </span>
+      </a>
       <button class="np-icon-btn" type="button" id="mobileDrawerClose" aria-label="Close menu">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>

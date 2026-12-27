@@ -31,35 +31,35 @@
     </section>
 
     <section class="note-layout">
-      <div class="note-preview card">
-        <div class="section-heading compact">
-          <div>
-            <h2>PDF preview</h2>
-          </div>
-        </div>
+      <section class="note-preview" aria-labelledby="previewHeading">
+        <h2 id="previewHeading">PDF preview</h2>
         <div id="previewFallback" class="empty-state compact hidden">
           <h3>Preview unavailable</h3>
           <p>Select Open PDF or Download PDF to read these notes.</p>
         </div>
         <iframe id="notePreviewFrame" title="PDF preview" loading="lazy"></iframe>
-      </div>
+      </section>
 
-      <aside class="note-sidebar">
-        <article class="card detail-card">
-          <span class="eyebrow">Note details</span>
+      <aside class="card detail-card np-section" aria-labelledby="detailsHeading">
+        <section>
+          <h2 id="detailsHeading">Note details</h2>
           <div class="detail-list">
             <div><span>Subject</span><strong id="detailSubject">-</strong></div>
             <div><span>Semester</span><strong id="detailSemester">-</strong></div>
             <div><span>Category</span><strong id="detailCategory">-</strong></div>
             <div><span>Uploaded</span><strong id="detailDate">-</strong></div>
+          </div>
+        </section>
+        <details>
+          <summary>Likes, bookmarks and downloads</summary>
+          <div class="detail-list">
             <div><span>Likes</span><strong id="detailLikes">0</strong></div>
             <div><span>Bookmarks</span><strong id="detailBookmarks">0</strong></div>
             <div><span>Downloads</span><strong id="detailDownloads">0</strong></div>
           </div>
-        </article>
-
-        <article class="card detail-card">
-          <span class="eyebrow">Uploaded by</span>
+        </details>
+        <section aria-labelledby="uploaderHeading">
+          <h3 id="uploaderHeading">Uploaded by</h3>
           <div class="uploader-card">
             <div id="uploaderAvatar" class="profile-avatar"></div>
             <div>
@@ -67,16 +67,12 @@
               <p id="uploaderEmail" class="muted-copy">-</p>
             </div>
           </div>
-        </article>
+        </section>
       </aside>
     </section>
 
     <section class="section-block">
-      <div class="section-heading">
-        <div>
-          <h2>Comments</h2>
-        </div>
-      </div>
+      <h2>Comments</h2>
       <form id="commentForm" class="card comment-form">
         <label class="input-group">
           <span>Add a comment</span>
@@ -88,11 +84,7 @@
     </section>
 
     <section class="section-block">
-      <div class="section-heading">
-        <div>
-          <h2>Related notes</h2>
-        </div>
-      </div>
+      <h2>Related notes</h2>
       <div id="relatedNotesGrid" class="notes-grid"></div>
     </section>
   </main>

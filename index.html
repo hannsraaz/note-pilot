@@ -15,52 +15,48 @@
 <body data-page="home">
 
   <header class="np-topbar" id="siteHeader"></header>
-  <!-- Main Content -->
-  <div class="np-layout">
-    <main class="np-main">
+  <main class="np-layout np-main">
 
-      <!-- Hero Section -->
-      <section class="np-hero">
-        <div class="np-hero-content">
-          <h1>NotePilot<br><span>PDF library</span></h1>
-          <p class="np-hero-sub">Find college notes by subject across eight semesters, or share your own PDF.</p>
-          <div class="np-hero-actions">
-            <a class="np-btn np-btn-secondary" href="./upload.html">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              Upload notes
-            </a>
-            <a class="np-btn np-btn-primary" href="#browse-section">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-              Browse notes
-            </a>
-          </div>
+    <!-- Hero Section -->
+    <section class="np-hero">
+      <div class="np-hero-content">
+        <h1>NotePilot<br><span>PDF library</span></h1>
+        <p class="np-hero-sub">Find college notes by subject across eight semesters, or share your own PDF.</p>
+        <div class="np-hero-actions">
+          <a class="np-btn np-btn-secondary" href="./upload.html">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Upload notes
+          </a>
+          <a class="np-btn np-btn-primary" href="#browse-section">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            Browse notes
+          </a>
         </div>
-        <img class="np-hero-visual" src="./assets/notebook.svg" alt="">
-      </section>
+      </div>
+      <img class="np-hero-visual" src="./assets/notebook.svg" alt="">
+    </section>
 
-      <!-- Browse by semester -->
-      <section id="semester-section" class="np-section">
-        <div class="np-section-header">
-          <h2>Browse by semester</h2>
-          <a class="np-view-all" href="#browse-section">All semesters ›</a>
-        </div>
-        <div class="np-semester-row" id="semesterRow"></div>
-      </section>
+    <!-- Browse by semester -->
+    <section id="semester-section" class="np-section">
+      <div class="np-section-header">
+        <h2>Browse by semester</h2>
+        <a class="np-view-all" href="#browse-section">All semesters ›</a>
+      </div>
+      <div class="np-semester-row" id="semesterRow"></div>
+    </section>
 
-      <!-- Recent uploads -->
-      <section class="np-section">
-        <div class="np-section-header">
-          <h2>Recent uploads</h2>
-        </div>
-        <div class="np-recent-list" id="recentGrid">
-          <!-- JS fills this -->
-        </div>
-      </section>
+    <!-- Recent uploads -->
+    <section class="np-section">
+      <div class="np-section-header">
+        <h2>Recent uploads</h2>
+      </div>
+      <div class="np-recent-list" id="recentGrid">
+        <!-- JS fills this -->
+      </div>
+    </section>
 
-    <!-- Right Sidebar -->
-    <aside class="np-sidebar">
-      <!-- Library overview Card -->
-      <div class="np-sidebar-card">
+    <aside class="np-sidebar np-sidebar-card" aria-label="Library activity">
+      <section aria-labelledby="overviewTitle">
         <div class="np-sidebar-card-header">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
           <h3 id="overviewTitle">Library overview</h3>
@@ -88,52 +84,49 @@
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Top notes by likes Card -->
-      <div class="np-sidebar-card">
+      <section aria-labelledby="rankingTitle">
         <div class="np-sidebar-card-header">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-          <h3>Top notes by likes</h3>
+          <h3 id="rankingTitle">Top notes by likes</h3>
         </div>
         <div class="np-trending-list" id="trendingSidebar">
           <!-- JS fills this -->
         </div>
-      </div>
-    </aside>
-      <!-- Browse / Search Section -->
-      <section id="browse-section" class="np-section">
-        <div class="np-section-header">
-          <h2>Note library</h2>
-        </div>
-        <div id="subjectPanel" hidden>
-          <h3 id="subjectHeading"></h3>
-          <div id="subjectChoices" role="group" aria-labelledby="subjectHeading"></div>
-        </div>
-        <form id="browseForm" class="np-search-bar-inline">
-          <div class="np-search-input-wrap">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="searchInput" aria-label="Search library" type="search" placeholder="Search by title or subject...">
-          </div>
-          <select id="semesterFilter" aria-label="Semester">
-            <option value="all">All Semesters</option>
-          </select>
-          <select id="categoryFilter" aria-label="Category">
-            <option value="all">All Categories</option>
-          </select>
-          <button class="np-btn np-btn-primary" type="submit">Search</button>
-        </form>
-        <p id="subjectSummary" role="status" hidden></p>
-        <div class="np-notes-grid" id="notesGrid">
-          <!-- JS fills this -->
-        </div>
       </section>
+    </aside>
+    <!-- Browse / Search Section -->
+    <section id="browse-section" class="np-section">
+      <div class="np-section-header">
+        <h2>Note library</h2>
+      </div>
+      <div id="subjectPanel" hidden>
+        <h3 id="subjectHeading"></h3>
+        <div id="subjectChoices" role="group" aria-labelledby="subjectHeading"></div>
+      </div>
+      <form id="browseForm" class="np-search-bar-inline">
+        <div class="np-search-input-wrap">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="searchInput" aria-label="Search library" type="search" placeholder="Search by title or subject...">
+        </div>
+        <select id="semesterFilter" aria-label="Semester">
+          <option value="all">All Semesters</option>
+        </select>
+        <select id="categoryFilter" aria-label="Category">
+          <option value="all">All Categories</option>
+        </select>
+        <button class="np-btn np-btn-primary" type="submit">Search</button>
+      </form>
+      <p id="subjectSummary" role="status" hidden></p>
+      <div class="np-notes-grid" id="notesGrid">
+        <!-- JS fills this -->
+      </div>
+    </section>
 
-      <!-- Trending (kept for data, rendered as grid) -->
-      <div id="trendingGrid" class="hidden"></div>
-    </main>
-
-  </div>
+    <!-- Trending (kept for data, rendered as grid) -->
+    <div id="trendingGrid" class="hidden"></div>
+  </main>
 
   <script type="module" src="./js/main.js"></script>
 </body>

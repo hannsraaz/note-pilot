@@ -113,7 +113,7 @@ function renderTrendingSidebar(container, notes) {
       <span class="np-trending-badge">PDF</span>
       <div class="np-trending-info">
         <h4>${escapeHtml(truncate(note.title || "Untitled", 32))}</h4>
-        <span>${summarizeFileSize(note.fileSize)}</span>
+        <span>${summarizeFileSize(note.fileSize)}${note.likeCount != null ? ` · ${formatNumber(note.likeCount)} ${Number(note.likeCount) === 1 ? "like" : "likes"}` : ""}</span>
       </div>
     </a>
   `).join("");
