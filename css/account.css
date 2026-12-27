@@ -31,15 +31,17 @@
 .metric { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 1rem; padding: 0 12%; }
 .metric + .metric { border-left: 1px solid var(--border); }
 .metric svg { grid-row: span 2; width: 46px; height: 46px; padding: 11px; color: var(--primary); border-radius: 15px; background: var(--accent-fill); }
+.metric:nth-child(2) svg { background: var(--gold); color: var(--slate); }
+.metric:nth-child(3) svg { background: var(--terracotta); color: var(--slate); }
+.metric:nth-child(4) svg { background: var(--sage); color: var(--slate); }
 .metric span { font-size: var(--caption-size); color: var(--text-secondary); }
 .metric strong { font-size: 1.65rem; letter-spacing: -.04em; }
 .collection-head { margin-bottom: 1.2rem; }
 .segments, .auth-tabs { display: flex; padding: 4px; background: var(--bg-active); border-radius: 14px; border: none; }
 .segments button, .tab-button { flex: 1; min-width: 0; padding: .56rem 1rem; white-space: nowrap; border-radius: 11px; font-size: var(--body-size); font-weight: 600; color: var(--text-secondary); }
-.segments [aria-pressed=true], .tab-button.is-active { background: var(--bg-elevated); color: var(--text); box-shadow: var(--shadow-sm); border: none; }
+.segments [aria-pressed=true], .tab-button.is-active { background: var(--periwinkle); color: var(--slate); box-shadow: var(--shadow-sm); border: none; }
 .workspace .note-card { overflow-wrap: anywhere; gap: 1rem; padding: 1.3rem; }
 #uploadsGrid .note-author { display: none; }
-.workspace .note-card .badge-soft { color: var(--primary); background: var(--accent-fill); }
 .workspace .note-card h3 { font-size: 1.16rem; letter-spacing: -.025em; }
 .workspace .note-card .button { padding-inline: .85rem; }
 .workspace [data-note-action=delete] { color: var(--text-secondary); text-decoration: underline; text-underline-offset: .2em; }
