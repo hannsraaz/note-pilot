@@ -328,72 +328,185 @@ export async function getUserProfile(uid, env, idToken) {
 // Notes Operations
 // ==========================================
 
-export async function listAllNotes(env) {
-  const base = getFirestoreBase(env);
-  const url = new URL(`${base}/notes`);
+async function listNoteDocuments(env) {
+  const url = new URL(`${getFirestoreBase(env)}/notes`);
   url.searchParams.set("pageSize", "100");
   url.searchParams.set("key", env.FIREBASE_API_KEY);
-  const notes = [];
-  let pageToken;
-  do {
-    if (pageToken) url.searchParams.set("pageToken", pageToken);
-    const res = await fetch(url.toString());
-    if (!res.ok) throw new Error("Could not load the note library.");
+  const docs = [];
+  while (true) {
+    const res = await fetch(url.href);
+    if (!res.ok) throw notesReadError();
     const data = await res.json();
-    notes.push(...(data.documents || []).map(fromFirestoreDoc).filter(Boolean));
-    pageToken = data.nextPageToken;
-  } while (pageToken);
-  return notes;
+    for (const doc of data.documents || []) docs.push(doc);
+    if (!data.nextPageToken) break;
+    url.searchParams.set("pageToken", data.nextPageToken);
+  }
+  return docs;
 }
 
-export async function queryNotes({ filter, semester, category, search, limit = 30, uploaderId }, env) {
-  let notes = await listAllNotes(env);
+const branchCodes = new Set(["IT", "CSE", "ME", "ECE"]);
 
-  if (uploaderId) {
-    notes = notes.filter((n) => n.uploaderId === uploaderId);
+function checkedBranches(values) {
+  if (!Array.isArray(values) || !values.length || values.some(value => !branchCodes.has(value))) {
+    throw Object.assign(new Error("Select one or more valid branches."), { status: 400 });
   }
-
-  if (semester && semester !== "all") {
-    notes = notes.filter((n) => n.semester === semester);
-  }
-
-  if (category && category !== "all") {
-    notes = notes.filter((n) => n.category === category);
-  }
-
-  if (search && search.trim()) {
-    const term = search.trim().toLowerCase();
-    notes = notes.filter((n) => {
-      const searchTarget = (n.searchText || `${n.title} ${n.subject} ${n.description} ${n.tags?.join(" ")}`).toLowerCase();
-      return searchTarget.includes(term);
-    });
-  }
-
-  if (filter === "trending") {
-    notes.sort((a, b) => {
-      const diffLikes = (b.likeCount || 0) - (a.likeCount || 0);
-      if (diffLikes !== 0) return diffLikes;
-      return (b.downloadCount || 0) - (a.downloadCount || 0);
-    });
-  } else {
-    // Default: recent (createdAt DESC)
-    notes.sort((a, b) => {
-      const timeA = new Date(a.createdAt || a._createTime || 0).getTime();
-      const timeB = new Date(b.createdAt || b._createTime || 0).getTime();
-      return timeB - timeA;
-    });
-  }
-
-  return notes.slice(0, Number(limit) || 30);
+  return [...new Set(values)];
 }
 
-export async function getNoteById(noteId, env) {
+// Old clients omit branches. Existing documents stay untouched until an owner edits them.
+function legacyBranches(subject) {
+  return /^e[\s\-‐‑–—]*commerce$/i.test(String(subject || "").trim()) ? ["IT"] : ["IT", "CSE"];
+}
+
+// Keep private profiles and auth responses separate from these public records.
+function publicName(name) {
+  return /\S+@\S+\.\S+/.test(name) ? "Student" : name;
+}
+
+function readPublicRecord(doc, legacyEmailKey) {
+  const record = fromFirestoreDoc(doc);
+  if (!record) return null;
+  // Older clients expect a string even when the field is no longer stored.
+  record[legacyEmailKey] = "";
+  for (const key of ["email", "userEmail", "uploaderEmail", "authorEmail"]) {
+    if (Object.hasOwn(record, key)) record[key] = "";
+  }
+  return record;
+}
+
+function readComment(doc) {
+  const comment = readPublicRecord(doc, "userEmail");
+  if (comment) comment.userName = publicName(comment.userName);
+  return comment;
+}
+
+function readNote(doc) {
+  const note = readPublicRecord(doc, "uploaderEmail");
+  if (note) note.uploaderName = publicName(note.uploaderName);
+  if (note && !note.branches?.length) note.branches = legacyBranches(note.subject);
+  return note;
+}
+
+export async function listAllNotes(env) {
+  return (await listNoteDocuments(env)).map(readNote).filter(Boolean);
+}
+
+function notesReadError() {
+  return Object.assign(new Error("Could not load notes. Please try again."), { status: 503 });
+}
+
+function noteTime(note) {
+  return new Date(note.createdAt || note._createTime || 0).getTime() || 0;
+}
+
+function compareRecent(a, b) {
+  return noteTime(b) - noteTime(a) || (a.id === b.id ? 0 : a.id < b.id ? 1 : -1);
+}
+
+function compareTrending(a, b) {
+  return (b.likeCount || 0) - (a.likeCount || 0) ||
+    (b.downloadCount || 0) - (a.downloadCount || 0) || compareRecent(a, b);
+}
+
+function readCursor(value) {
+  if (!value) return null;
+  try {
+    const { createdAt, id, indexed } = JSON.parse(value);
+    if (typeof id === "string" && id && !id.includes("/") && typeof createdAt === "string" &&
+        new Date(createdAt).toISOString() === createdAt) return { createdAt, id, indexed: indexed === true };
+  } catch { /* Invalid JSON or date. */ }
+  throw Object.assign(new Error("Invalid notes cursor."), { status: 400 });
+}
+
+async function readNoteDocuments(env, filters, after, limit) {
+  if (!filters.length && !after) return listNoteDocuments(env);
+  const query = { from: [{ collectionId: "notes" }] };
+  if (filters.length) query.where = filters.length === 1 ? filters[0] : { compositeFilter: { op: "AND", filters } };
+  const base = getFirestoreBase(env);
+  if (after) {
+    query.orderBy = ["createdAt", "__name__"].map(fieldPath => ({ field: { fieldPath }, direction: "DESCENDING" }));
+    query.startAt = { before: false, values: [
+      { stringValue: after.createdAt },
+      { referenceValue: base.split("/v1/")[1] + "/notes/" + after.id }
+    ] };
+    query.limit = limit;
+  }
+  const res = await fetch(`${base}:runQuery?key=${env.FIREBASE_API_KEY}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ structuredQuery: query })
+  });
+  if (!res.ok) throw notesReadError();
+  return (await res.json()).map(row => row.document).filter(Boolean);
+}
+
+export async function queryNotes({ filter, branch, semester, category, search, limit = 30, uploaderId,
+  paginated = false, cursor, summary = false }, env) {
+  if (branch) checkedBranches([branch]);
+  const after = paginated ? readCursor(cursor) : null;
+  const size = paginated ? Math.min(100, Math.max(1, Number(limit) || 30)) : Number(limit) || 30;
+  const filters = Object.entries({ uploaderId, semester, category })
+    .filter(([key, value]) => value && (key === "uploaderId" || value !== "all"))
+    .map(([fieldPath, stringValue]) => ({ fieldFilter: { field: { fieldPath }, op: "EQUAL", value: { stringValue } } }));
+  const term = search?.trim().toLowerCase();
+  const matches = note => !term || String(note.searchText ||
+    [note.title, note.subject, note.description, note.category, note.semester,
+      Array.isArray(note.tags) ? note.tags.join(" ") : note.tags].join(" ")).toLowerCase().includes(term);
+  // First page also checks for legacy timestamps/missing dates. Firestore orderBy
+  // would omit undated documents and sort mixed field types out of time order.
+  const notes = [];
+  let indexed = after?.indexed ?? true;
+  let start = after?.indexed ? after : null;
+  do {
+    const batchSize = term ? 100 : size + 1;
+    // Legacy clients filter complete Firestore pages locally, including limit=all.
+    const docs = paginated
+      ? await readNoteDocuments(env, filters, start, batchSize)
+      : await listNoteDocuments(env);
+    for (const doc of docs) {
+      const note = readNote(doc);
+      if (!note || (branch && !note.branches.includes(branch)) || !matches(note)) continue;
+      if (!paginated && filters.some(({ fieldFilter: f }) => note[f.field.fieldPath] !== f.value.stringValue)) continue;
+      if (!start && doc.fields.createdAt?.stringValue !== new Date(noteTime(note)).toISOString()) indexed = false;
+      if (!after || compareRecent(note, after) > 0) notes.push(note);
+    }
+    if (!start || docs.length < batchSize || notes.length > size) break;
+    start = fromFirestoreDoc(docs.at(-1));
+  } while (true);
+
+  notes.sort(!paginated && filter === "trending" ? compareTrending : compareRecent);
+  const page = notes.slice(0, size);
+  if (!paginated) return page;
+  const last = page.at(-1);
+  const hasMore = notes.length > size;
+  const result = { notes: page, hasMore, nextCursor: hasMore ? JSON.stringify({
+    createdAt: new Date(noteTime(last)).toISOString(), id: last.id, indexed
+  }) : null };
+  if (summary && !after) {
+    const semesters = Object.create(null);
+    for (const note of notes) semesters[note.semester] = (semesters[note.semester] || 0) + 1;
+    result.stats = {
+      total: notes.length, semesters,
+      contributors: new Set(notes.map(n => n.uploaderId).filter(Boolean)).size,
+      downloads: notes.reduce((sum, n) => sum + Number(n.downloadCount || 0), 0),
+      likes: notes.reduce((sum, n) => sum + Number(n.likeCount || 0), 0)
+    };
+    if (!uploaderId) result.trending = notes.sort(compareTrending).slice(0, 5);
+  }
+  return result;
+}
+
+export async function getNoteById(noteId, env, { forDeletion = false } = {}) {
   const base = getFirestoreBase(env);
   const url = `${base}/notes/${noteId}?key=${env.FIREBASE_API_KEY}`;
   const res = await fetch(url);
+  if (forDeletion && !res.ok) {
+    if (res.status === 404) throw Object.assign(new Error("Note not found."), { status: 404 });
+    throw notesReadError();
+  }
   if (!res.ok) return null;
   const doc = await res.json();
-  return fromFirestoreDoc(doc);
+  if (forDeletion && !doc.fields?.uploaderId?.stringValue) throw notesReadError();
+  return readNote(doc);
 }
 
 export async function createNote(noteInput, uploadMeta, user, env, idToken) {
@@ -409,6 +522,7 @@ export async function createNote(noteInput, uploadMeta, user, env, idToken) {
   const searchText = [title, subject, description, category, semester, tags.join(" ")].join(" ").toLowerCase();
 
   const noteData = {
+    branches: noteInput.branches === undefined ? legacyBranches(subject) : checkedBranches(noteInput.branches),
     title,
     titleLower: title.toLowerCase(),
     subject,
@@ -419,8 +533,7 @@ export async function createNote(noteInput, uploadMeta, user, env, idToken) {
     tags,
     searchText,
     uploaderId: user.uid,
-    uploaderName: user.displayName || "Student",
-    uploaderEmail: user.email || "",
+    uploaderName: publicName(user.displayName) || "Student",
     uploaderPhotoURL: user.photoURL || "",
     storageProvider: uploadMeta.storageProvider || "firebase",
     storagePath: uploadMeta.storagePath || "",
@@ -450,7 +563,7 @@ export async function createNote(noteInput, uploadMeta, user, env, idToken) {
   }
 
   const createdDoc = await res.json();
-  return fromFirestoreDoc(createdDoc);
+  return readNote(createdDoc);
 }
 
 export async function updateNote(noteId, payload, userId, env, idToken) {
@@ -471,6 +584,7 @@ export async function updateNote(noteId, payload, userId, env, idToken) {
   const searchText = [title, subject, description, category, semester, tags.join(" ")].join(" ").toLowerCase();
 
   const updateFields = {
+    ...(payload.branches === undefined ? {} : { branches: checkedBranches(payload.branches) }),
     title,
     titleLower: title.toLowerCase(),
     subject,
@@ -502,14 +616,13 @@ export async function updateNote(noteId, payload, userId, env, idToken) {
 }
 
 export async function deleteNote(noteId, userId, env, idToken) {
-  const existing = await getNoteById(noteId, env);
-  if (!existing) return true;
+  const existing = await getNoteById(noteId, env, { forDeletion: true });
   if (existing.uploaderId !== userId) {
-    throw new Error("You can only delete notes that you uploaded.");
+    throw Object.assign(new Error("You can only delete notes that you uploaded."), { status: 403 });
   }
 
   // Delete comments subcollection first
-  const comments = await listComments(noteId, env);
+  const comments = await listComments(noteId, env, { forDeletion: true });
   for (const comment of comments) {
     await deleteComment(noteId, comment.id, userId, env, true, idToken);
   }
@@ -610,7 +723,7 @@ async function updateNoteFields(noteId, fields, env, idToken) {
   const base = getFirestoreBase(env);
   const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${k}`).join("&");
   const url = `${base}/notes/${noteId}?${mask}&key=${env.FIREBASE_API_KEY}`;
-  await firestoreFetch(url, {
+  return firestoreFetch(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ fields: toFirestoreFields(fields) })
@@ -621,14 +734,88 @@ async function updateNoteFields(noteId, fields, env, idToken) {
 // Comments Operations
 // ==========================================
 
-export async function listComments(noteId, env, idToken) {
+// The legacy array endpoint and parent-note cleanup still use listComments.
+export async function getCommentPage(noteId, env, { cursor, limit }) {
+  const size = Math.max(1, Math.min(20, limit || 20));
+  const after = readCursor(cursor);
+  const parent = `${getFirestoreBase(env)}/notes/${noteId}`;
+  const from = [{ collectionId: "comments" }];
+  const unavailable = () => Object.assign(new Error("Could not load comments."), { status: 503 });
+  async function query(method, body) {
+    const response = await fetch(`${parent}:${method}?key=${env.FIREBASE_API_KEY}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    if (!response.ok) throw unavailable();
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.some(row => row.error)) throw unavailable();
+    return rows;
+  }
+
+  // Ordering by createdAt excludes undated records. Check once per thread
+  // whether every comment uses the app's ISO string format.
+  async function count(where) {
+    const rows = await query("runAggregationQuery", { structuredAggregationQuery: {
+      structuredQuery: { from, where }, aggregations: [{ alias: "total", count: {} }]
+    } });
+    const total = Number(rows.find(row => row.result)?.result.aggregateFields?.total?.integerValue);
+    if (!Number.isSafeInteger(total)) throw unavailable();
+    return total;
+  }
+  let indexed = after?.indexed;
+  if (!after) {
+    const [total, dated] = await Promise.all([
+      count(), count({ fieldFilter: { field: { fieldPath: "createdAt" },
+        op: "GREATER_THAN_OR_EQUAL", value: { stringValue: "0000-" } } })
+    ]);
+    indexed = total === dated;
+  }
+
+  const structuredQuery = { from, select: {
+    fields: ["text", "userId", "userName", "userPhotoURL", "createdAt"].map(fieldPath => ({ fieldPath }))
+  } };
+  if (indexed) {
+    structuredQuery.orderBy = ["createdAt", "__name__"].map(fieldPath =>
+      ({ field: { fieldPath }, direction: "DESCENDING" }));
+    structuredQuery.limit = size + 1;
+    if (after) {
+      structuredQuery.startAt = { before: false, values: [
+        { stringValue: after.createdAt },
+        { referenceValue: `${parent.split("/v1/")[1]}/comments/${after.id}` }
+      ] };
+    }
+  }
+  const rows = await query("runQuery", { structuredQuery });
+  let items = rows.filter(row => row.document).map(({ document }) => {
+    const fields = fromFirestoreFields(document.fields);
+    return {
+      id: document.name.split("/").pop(), text: fields.text, userId: fields.userId,
+      userName: publicName(fields.userName), userPhotoURL: fields.userPhotoURL,
+      createdAt: fields.createdAt || document.createTime
+    };
+  });
+  if (!indexed) {
+    items.sort(compareRecent);
+    if (after) items = items.filter(item => compareRecent(item, after) > 0);
+  }
+  const comments = items.slice(0, size);
+  const last = comments.at(-1);
+  const hasMore = items.length > size;
+  return { comments, hasMore, nextCursor: hasMore ? JSON.stringify({
+    createdAt: new Date(noteTime(last)).toISOString(), id: last.id, indexed
+  }) : null };
+}
+
+export async function listComments(noteId, env, { forDeletion = false } = {}) {
   const base = getFirestoreBase(env);
   const url = `${base}/notes/${noteId}/comments?pageSize=100&key=${env.FIREBASE_API_KEY}`;
   const res = await fetch(url);
+  if (forDeletion && !res.ok) {
+    throw Object.assign(new Error("Could not check comments. Note deletion stopped."), { status: 503 });
+  }
   if (!res.ok) return [];
   const data = await res.json();
   const docs = data.documents || [];
-  const comments = docs.map(fromFirestoreDoc).filter(Boolean);
+  const comments = docs.map(readComment).filter(Boolean);
 
   comments.sort((a, b) => {
     const timeA = new Date(a.createdAt || a._createTime || 0).getTime();
@@ -649,8 +836,7 @@ export async function addComment(noteId, text, user, env, idToken) {
   const commentData = {
     text: commentText,
     userId: user.uid,
-    userName: user.displayName || "Student",
-    userEmail: user.email || "",
+    userName: publicName(user.displayName) || "Student",
     userPhotoURL: user.photoURL || "",
     createdAt: now
   };
@@ -674,7 +860,7 @@ export async function addComment(noteId, text, user, env, idToken) {
   }
 
   const created = await res.json();
-  return fromFirestoreDoc(created);
+  return readComment(created);
 }
 
 export async function deleteComment(noteId, commentId, userId, env, force = false, idToken) {
@@ -692,12 +878,18 @@ export async function deleteComment(noteId, commentId, userId, env, force = fals
     }
   }
 
-  await firestoreFetch(commentUrl, { method: "DELETE" }, idToken);
+  const deleted = await firestoreFetch(commentUrl, { method: "DELETE" }, idToken);
+  if (force && !deleted.ok) {
+    throw Object.assign(new Error("Comment deletion failed. Note deletion stopped."), { status: 503 });
+  }
 
-  const note = await getNoteById(noteId, env);
+  const note = await getNoteById(noteId, env, { forDeletion: force });
   if (note) {
     const newCount = Math.max(0, (note.commentCount || 1) - 1);
-    await updateNoteFields(noteId, { commentCount: newCount, updatedAt: new Date().toISOString() }, env, idToken);
+    const updated = await updateNoteFields(noteId, { commentCount: newCount, updatedAt: new Date().toISOString() }, env, idToken);
+    if (force && !updated.ok) {
+      throw Object.assign(new Error("Could not update the comment count. Note deletion stopped."), { status: 503 });
+    }
   }
 
   return true;
@@ -706,6 +898,105 @@ export async function deleteComment(noteId, commentId, userId, env, force = fals
 // ==========================================
 // User Saved Notes and Uploads
 // ==========================================
+
+export async function getSavedNotesPage(userId, env, idToken, { limit, cursor }) {
+  const size = Math.max(1, Math.min(30, limit || 30));
+  const base = getFirestoreBase(env);
+  const parent = `${base}/users/${userId}`;
+  const root = base.split("/v1/")[1];
+  const from = [{ collectionId: "savedNotes" }];
+  let after = readCursor(cursor);
+
+  async function request(endpoint, body) {
+    const response = await firestoreFetch(`${endpoint}?key=${env.FIREBASE_API_KEY}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    }, idToken);
+    if (!response.ok) throw notesReadError();
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.some(row => row.error)) throw notesReadError();
+    return rows;
+  }
+
+  async function count(where) {
+    const rows = await request(parent + ":runAggregationQuery", {
+      structuredAggregationQuery: {
+        structuredQuery: { from, where }, aggregations: [{ alias: "total", count: {} }]
+      }
+    });
+    const total = Number(rows.find(row => row.result)?.result.aggregateFields?.total?.integerValue);
+    if (!Number.isSafeInteger(total)) throw notesReadError();
+    return total;
+  }
+
+  // New saves use ISO strings. A date-ordered query alone would silently
+  // exclude undated bookmarks and mix native timestamps with strings.
+  let indexed = after?.indexed;
+  let stats;
+  if (!after) {
+    const [total, dated] = await Promise.all([
+      count(),
+      count({ fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL",
+        value: { stringValue: "0000-" } } })
+    ]);
+    indexed = total === dated;
+    stats = { total };
+  }
+
+  const query = { from };
+  if (indexed) {
+    query.orderBy = ["createdAt", "__name__"].map(fieldPath => ({ field: { fieldPath }, direction: "DESCENDING" }));
+  }
+  const notes = [];
+  let hasMore = false;
+  let legacy;
+  // Bound work when many bookmarks point to deleted notes. Continue from
+  // the last examined bookmark, including when a whole batch is missing.
+  for (let batch = 0; batch < 5; batch++) {
+    if (after && indexed) {
+      query.startAt = { before: false, values: [
+        { stringValue: after.createdAt },
+        { referenceValue: `${root}/users/${userId}/savedNotes/${after.id}` }
+      ] };
+    }
+    const remaining = size - notes.length;
+    if (indexed) query.limit = remaining + 1;
+    let bookmarks = legacy;
+    if (!bookmarks) {
+      const rows = await request(parent + ":runQuery", { structuredQuery: query });
+      bookmarks = rows.filter(row => row.document).map(({ document }) => ({
+        id: document.name.split("/").pop(),
+        createdAt: fromFirestoreValue(document.fields?.createdAt) || document.createTime
+      }));
+      if (!indexed) {
+        bookmarks.sort(compareRecent);
+        if (after) bookmarks = bookmarks.filter(item => compareRecent(item, after) > 0);
+      }
+    }
+    if (!bookmarks.length) {
+      hasMore = false;
+      break;
+    }
+    const names = bookmarks.slice(0, remaining).map(item => `${root}/notes/${item.id}`);
+    const results = await request(base + ":batchGet", { documents: names });
+    const byName = new Map();
+    for (const row of results) {
+      if (row.found) byName.set(row.found.name, readNote(row.found));
+      if (row.missing) byName.set(row.missing, null);
+    }
+    for (const name of names) {
+      if (!byName.has(name)) throw notesReadError();
+      const note = byName.get(name);
+      if (note) notes.push(note);
+    }
+    after = bookmarks[names.length - 1];
+    hasMore = names.length < bookmarks.length;
+    if (!hasMore || notes.length === size) break;
+    if (!indexed) legacy = bookmarks.slice(names.length);
+  }
+  return { notes, stats, hasMore, nextCursor: hasMore ? JSON.stringify({
+    createdAt: new Date(noteTime(after)).toISOString(), id: after.id, indexed
+  }) : null };
+}
 
 export async function getUserSavedNotes(userId, env, idToken) {
   const base = getFirestoreBase(env);

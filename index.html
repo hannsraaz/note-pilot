@@ -20,6 +20,7 @@
     <!-- Hero Section -->
     <section class="np-hero">
       <div class="np-hero-content">
+        <p id="libraryBranch" hidden></p>
         <h1>NotePilot<br><span>PDF library</span></h1>
         <p class="np-hero-sub">Find college notes by subject across eight semesters, or share your own PDF.</p>
         <div class="np-hero-actions">
@@ -121,6 +122,10 @@
       <p id="subjectSummary" role="status" hidden></p>
       <div class="np-notes-grid" id="notesGrid">
         <!-- JS fills this -->
+      </div>
+      <div class="note-pagination">
+        <span role="status"></span>
+        <button id="moreNotes" class="np-btn np-btn-primary" type="button" aria-controls="notesGrid" hidden>Load More</button>
       </div>
     </section>
 

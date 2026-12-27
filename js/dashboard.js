@@ -1,13 +1,12 @@
 import { initShellPage, setLoading, showToast } from "./modules/app.js";
 import { getUserProfile } from "./modules/auth.js";
 import {
-  deleteNoteRecord,
-  fetchSavedNotes,
-  fetchUserUploads,
+  createNotePager,
+  renderBranchFields,
   toggleSavedNote,
   updateNoteRecord
 } from "./modules/notes.js";
-import { deletePdfFromStorage } from "./modules/storage.js";
+import { deletePublishedNote } from "./modules/storage.js";
 import {
   paintAvatar,
   populateCommonSelects,
@@ -34,14 +33,10 @@ function updateProfileCard(user, profile) {
   });
 }
 
-function updateStats(uploads, savedNotes) {
-  const totalLikes = uploads.reduce((sum, note) => sum + Number(note.likeCount || 0), 0);
-  const totalDownloads = uploads.reduce((sum, note) => sum + Number(note.downloadCount || 0), 0);
-
-  qs("#statUploads").textContent = formatNumber(uploads.length);
-  qs("#statSaved").textContent = formatNumber(savedNotes.length);
-  qs("#statLikes").textContent = formatNumber(totalLikes);
-  qs("#statDownloads").textContent = formatNumber(totalDownloads);
+function updateStats(stats) {
+  qs("#statUploads").textContent = formatNumber(stats.total);
+  qs("#statLikes").textContent = formatNumber(stats.likes);
+  qs("#statDownloads").textContent = formatNumber(stats.downloads);
 }
 
 function uploadActions(note) {
@@ -60,6 +55,7 @@ function savedActions(note) {
 }
 
 function openEditModal(note) {
+  renderBranchFields(editForm, note.branches || []);
   qs("#editNoteId").value = note.id;
   qs("#editTitle").value = note.title || "";
   qs("#editSubject").value = note.subject || "";
@@ -76,28 +72,35 @@ function closeEditModal() {
   editModal.setAttribute("aria-hidden", "true");
 }
 
-async function loadDashboard(user) {
-  const [profile, uploads, savedNotes] = await Promise.all([
-    getUserProfile(user.uid),
-    fetchUserUploads(user.uid),
-    fetchSavedNotes(user.uid)
-  ]);
-
+const loadUploads = createNotePager(qs("#moreUploads"), (uploads, page) => {
   uploadsCache = uploads;
-  updateProfileCard(user, profile);
-  updateStats(uploads, savedNotes);
-
+  if (page.stats) updateStats(page.stats);
   renderNotesGrid(uploadsGrid, uploads, {
     emptyTitle: "No uploads yet",
     emptyText: "Select Upload notes to share a PDF with your class.",
     actionsBuilder: uploadActions
   });
+});
 
+const loadSaved = createNotePager(qs("#moreSaved"), (savedNotes, page) => {
+  if (page.stats) qs("#statSaved").textContent = formatNumber(page.stats.total);
+  const unavailable = page.hasMore || page.stats?.total > 0;
   renderNotesGrid(savedGrid, savedNotes, {
-    emptyTitle: "No saved notes yet",
-    emptyText: "Select Bookmark on a note to save it here.",
+    emptyTitle: unavailable ? "No available notes on this page" : "No saved notes yet",
+    emptyText: page.hasMore ? "Load more to check your remaining bookmarks." :
+      unavailable ? "The original notes may have been removed." : "Select Bookmark on a note to save it here.",
     actionsBuilder: savedActions
   });
+});
+
+async function loadDashboard(user) {
+  const [profile] = await Promise.all([
+    getUserProfile(user.uid),
+    loadSaved(`/api/users/${user.uid}/saved`, { summary: "true" }, { requiresAuth: true }),
+    loadUploads(`/api/users/${user.uid}/uploads`, { summary: "true" })
+  ]);
+
+  updateProfileCard(user, profile);
 }
 
 qs("#uploadsGrid")?.addEventListener("click", async (event) => {
@@ -119,7 +122,7 @@ qs("#uploadsGrid")?.addEventListener("click", async (event) => {
   }
 
   if (button.dataset.noteAction === "delete") {
-    const confirmed = window.confirm("Delete this note? Its attached file will also be deleted when available.");
+    const confirmed = window.confirm("Delete this note? After the note is removed, NotePilot will try to permanently delete its PDF from Google Drive.");
 
     if (!confirmed) {
       return;
@@ -128,17 +131,19 @@ qs("#uploadsGrid")?.addEventListener("click", async (event) => {
     try {
       setLoading(true, "Deleting your note...");
 
-      try {
-        await deletePdfFromStorage(note.storagePath, note.storageProvider);
-      } catch {
-        showToast("The PDF could not be deleted. It may still be accessible by link after the note is removed.", "error");
+      const warning = await deletePublishedNote(note, activeUser.uid);
+      if (warning) {
+        showToast(`Note deleted. ${warning} Check the file in Drive.`, "error");
+      } else {
+        showToast("Note and PDF deleted.", "success");
       }
-
-      await deleteNoteRecord(note.id, activeUser.uid);
-      showToast("Note deleted successfully.", "success");
-      await loadDashboard(activeUser);
+      try {
+        await loadDashboard(activeUser);
+      } catch {
+        showToast("Note deleted, but the dashboard could not refresh. Reload the page.", "error");
+      }
     } catch (error) {
-      showToast(error.message, "error");
+      showToast(`${error.message} PDF deletion was not attempted. Refresh to check the note.`, "error");
     } finally {
       setLoading(false);
     }
@@ -154,8 +159,13 @@ qs("#savedGrid")?.addEventListener("click", async (event) => {
 
   try {
     setLoading(true, "Updating your saved notes...");
-    await toggleSavedNote(button.dataset.noteId, activeUser.uid);
-    await loadDashboard(activeUser);
+    const id = button.dataset.noteId;
+    const saved = await toggleSavedNote(id, activeUser.uid);
+    if (saved) {
+      showToast("This note is still saved. Refresh to check your bookmarks.", "error");
+      return;
+    }
+    loadSaved.remove(id);
     showToast("Saved note removed.", "success");
   } catch (error) {
     showToast(error.message, "error");
@@ -172,6 +182,12 @@ editForm?.addEventListener("submit", async (event) => {
   }
 
   const formData = new FormData(editForm);
+  const branches = formData.getAll("branches");
+  if (!branches.length) {
+    editForm.querySelector('[name="branches"]').focus();
+    showToast("Select at least one branch.", "error");
+    return;
+  }
 
   try {
     setLoading(true, "Saving note changes...");
@@ -180,6 +196,7 @@ editForm?.addEventListener("submit", async (event) => {
       {
         title: String(formData.get("title") || ""),
         subject: String(formData.get("subject") || ""),
+        branches,
         semester: String(formData.get("semester") || ""),
         category: String(formData.get("category") || ""),
         description: String(formData.get("description") || ""),
@@ -211,7 +228,9 @@ for (const choice of collections) {
     for (const button of collections) {
       const selected = choice === button;
       button.setAttribute("aria-pressed", String(selected));
-      document.getElementById(button.getAttribute("aria-controls")).hidden = !selected;
+      const grid = document.getElementById(button.getAttribute("aria-controls"));
+      grid.hidden = !selected;
+      grid.nextElementSibling.hidden = !selected;
     }
   });
 }

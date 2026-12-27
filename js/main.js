@@ -1,9 +1,6 @@
+import { groupSubjects } from "./modules/subjects.js";
 import { initShellPage, showToast } from "./modules/app.js";
-import {
-  fetchBrowseNotes,
-  fetchRecentNotes,
-  fetchTrendingNotes
-} from "./modules/notes.js";
+import { createNotePager, fetchBrowseNotes } from "./modules/notes.js";
 import {
   populateCommonSelects,
   renderNotesGrid,
@@ -17,7 +14,7 @@ import {
   truncate,
   qs
 } from "./modules/utils.js";
-import { SEMESTERS } from "./modules/constants.js";
+import { SEMESTERS, getBranch } from "./modules/constants.js";
 
 /* ------------------------------------------------------------------ */
 /*  Element References                                                 */
@@ -132,19 +129,8 @@ function renderListSkeletons(container, count = 4) {
 /* ------------------------------------------------------------------ */
 /*  Semester Counts                                                    */
 /* ------------------------------------------------------------------ */
-function updateSemesterCounts(notes) {
-  const counts = {};
-  notes.forEach((note) => {
-    const sem = note.semester || "";
-    if (sem) counts[sem] = (counts[sem] || 0) + 1;
-  });
-
+function updateSemesterCounts(counts) {
   document.querySelectorAll(".np-semester-card").forEach((card) => {
-    // A full page can omit older uploads. Never show a partial total as exact.
-    if (notes.length === libraryLimit) {
-      card.querySelector("span").textContent = "Browse notes";
-      return;
-    }
     const count = counts[card.dataset.semester] || 0;
     card.querySelector("span").textContent = count + (count === 1 ? " note" : " notes");
   });
@@ -161,21 +147,6 @@ function defaultActions(note) {
   ];
 }
 
-function updateHeroStats(allNotes, trendingNotes) {
-  if (allNotes.length === libraryLimit) {
-    qs("#overviewTitle").textContent = "Latest 30 uploads";
-  }
-  const contributorCount = new Set(allNotes.map((n) => n.uploaderId).filter(Boolean)).size;
-  const savedCount = allNotes.reduce((sum, n) => sum + Number(n.downloadCount || 0), 0);
-
-  if (elements.heroNotesCount) elements.heroNotesCount.textContent = formatNumber(allNotes.length);
-  if (elements.heroContributorsCount) elements.heroContributorsCount.textContent = formatNumber(contributorCount);
-  if (elements.heroSavedCount) elements.heroSavedCount.textContent = formatNumber(savedCount);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Fallback                                                           */
-/* ------------------------------------------------------------------ */
 function renderHomeFallback(message) {
   renderRecentList(elements.recentGrid, []);
   if (!browseRequest) renderNotesGrid(elements.notesGrid, [], {
@@ -183,6 +154,28 @@ function renderHomeFallback(message) {
     emptyText: message
   });
   renderTrendingSidebar(elements.trendingSidebar, []);
+}
+
+function updateHomeSummary(page) {
+  if (page.error) {
+    renderHomeFallback(page.error.message);
+    showToast(page.error.message, "error");
+    return;
+  }
+  renderRecentList(elements.recentGrid, page.notes.slice(0, 6));
+  renderTrendingSidebar(elements.trendingSidebar, page.trending);
+  const stats = page.stats;
+  elements.heroNotesCount.textContent = formatNumber(stats.total);
+  elements.heroContributorsCount.textContent = formatNumber(stats.contributors);
+  elements.heroSavedCount.textContent = formatNumber(stats.downloads);
+  if (page.legacy && page.notes.length === libraryLimit) {
+    qs("#overviewTitle").textContent = "Latest 30 uploads";
+    for (const card of document.querySelectorAll(".np-semester-card")) {
+      card.querySelector("span").textContent = "Browse notes";
+    }
+  } else {
+    updateSemesterCounts(stats.semesters);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -195,19 +188,8 @@ const subjectPanel = qs("#subjectPanel");
 const subjectChoices = qs("#subjectChoices");
 const subjectSummary = qs("#subjectSummary");
 
-function subjectName(note) {
-  return note.subject?.trim().replace(/\s+/g, " ") || "Uncategorized";
-}
-
 function renderSubjects(semester, notes) {
-  const subjects = new Map();
-  for (const note of notes) {
-    const name = subjectName(note);
-    const key = name.toLowerCase();
-    if (!subjects.has(key)) subjects.set(key, { key, name, count: 0 });
-    subjects.get(key).count++;
-  }
-
+  const { groups: subjects } = semesterLibrary;
   const choices = [...subjects.values()].sort((a, b) =>
     a.name.localeCompare(b.name, undefined, { numeric: true })
   );
@@ -235,20 +217,46 @@ function renderSubjects(semester, notes) {
   subjectPanel.hidden = !notes.length;
 }
 
-function renderSemesterNotes() {
+const moreNotes = qs("#moreNotes");
+const loadLibrary = createNotePager(moreNotes, (notes, page) => {
+  renderNotesGrid(elements.notesGrid, notes, {
+    emptyTitle: "No matching notes yet",
+    emptyText: page.stats?.total === 0 && getBranch() ? "No notes in this branch yet. Choose another branch or upload the first note." : "Try another search or category.",
+    actionsBuilder: defaultActions
+  });
+}, updateHomeSummary);
+
+// The subject picker needs the whole semester. Page its matches locally.
+let semesterLimit = libraryLimit;
+moreNotes.addEventListener("click", () => {
+  if (semesterLibrary) renderSemesterNotes(semesterLimit + libraryLimit);
+});
+
+function renderSemesterNotes(limit = libraryLimit) {
+  semesterLimit = limit;
   const { semester, notes } = semesterLibrary;
   const search = elements.searchInput.value.trim().toLowerCase();
   const category = elements.categoryFilter.value;
+  const matchingSubjects = new Set();
+  if (search) {
+    for (const group of semesterLibrary.groups.values()) {
+      if ([...group.labels.keys()].some(label => label.toLowerCase().includes(search))) {
+        matchingSubjects.add(group.key);
+      }
+    }
+  }
   const matches = notes.filter(note => {
-    if (selectedSubject && subjectName(note).toLowerCase() !== selectedSubject.key) return false;
+    const group = semesterLibrary.byNote.get(note);
+    if (selectedSubject && group.key !== selectedSubject.key) return false;
     if (category !== "all" && note.category !== category) return false;
-    return !search || [note.title, note.subject, note.description, note.category, note.semester,
+    return !search || matchingSubjects.has(group.key) || [note.title, note.subject, note.description, note.category, note.semester,
       note.tags?.join(" "), note.searchText].join(" ").toLowerCase().includes(search);
   });
   subjectSummary.textContent = (selectedSubject?.name || "All subjects") + " · " +
     matches.length + (matches.length === 1 ? " note" : " notes");
   subjectSummary.hidden = !notes.length;
-  renderNotesGrid(elements.notesGrid, matches, {
+  moreNotes.hidden = matches.length <= limit;
+  renderNotesGrid(elements.notesGrid, matches.slice(0, limit), {
     emptyTitle: notes.length ? "No matching notes" : "No notes in " + semester + " yet",
     emptyText: notes.length ? "Try another search or category." : "Subjects appear here when students upload notes.",
     actionsBuilder: defaultActions
@@ -266,24 +274,20 @@ async function loadBrowseResults() {
   selectedSubject = null;
   subjectPanel.hidden = subjectSummary.hidden = true;
   renderSkeletons(elements.notesGrid, 6);
-  try {
-    const notes = await fetchBrowseNotes(semester === "all" ? {
-      search: elements.searchInput.value,
-      category: elements.categoryFilter.value,
-      limitCount: libraryLimit
-    } : { semester, limitCount: "all" });
-    if (request !== browseRequest) return;
-    if (semester !== "all") {
-      semesterLibrary = { semester, notes };
-      renderSubjects(semester, notes);
-      renderSemesterNotes();
-      return;
-    }
-    renderNotesGrid(elements.notesGrid, notes, {
-      emptyTitle: "No matching notes yet",
-      emptyText: "Try another search or category.",
-      actionsBuilder: defaultActions
+  if (semester === "all") {
+    return loadLibrary("/api/notes", {
+      branch: getBranch(),
+      search: elements.searchInput.value.trim(),
+      category: elements.categoryFilter.value
     });
+  }
+  loadLibrary.reset();
+  try {
+    const notes = await fetchBrowseNotes({ semester, limitCount: "all" });
+    if (request !== browseRequest) return;
+    semesterLibrary = { semester, notes, ...groupSubjects(notes) };
+    renderSubjects(semester, notes);
+    renderSemesterNotes();
   } catch (error) {
     if (request !== browseRequest) return;
     renderNotesGrid(elements.notesGrid, [], {
@@ -297,28 +301,11 @@ async function loadBrowseResults() {
 /* ------------------------------------------------------------------ */
 /*  Load Home Data                                                     */
 /* ------------------------------------------------------------------ */
-async function loadHome() {
+function loadHome(summaryOnly = !!browseRequest) {
   renderListSkeletons(elements.recentGrid, 4);
-  if (!browseRequest) renderSkeletons(elements.notesGrid, 6);
   renderListSkeletons(elements.trendingSidebar, 3);
-
-  const [trendingNotes, recentNotes, browseNotes] = await Promise.all([
-    fetchTrendingNotes(5),
-    fetchRecentNotes(6),
-    fetchBrowseNotes({ limitCount: libraryLimit })
-  ]);
-
-  renderRecentList(elements.recentGrid, recentNotes);
-  renderTrendingSidebar(elements.trendingSidebar, trendingNotes);
-
-  if (!browseRequest) renderNotesGrid(elements.notesGrid, browseNotes, {
-    emptyTitle: "No notes in the library yet",
-    emptyText: "Upload a PDF to share notes with your class.",
-    actionsBuilder: defaultActions
-  });
-
-  updateHeroStats(browseNotes, trendingNotes);
-  updateSemesterCounts(browseNotes);
+  if (!summaryOnly) renderSkeletons(elements.notesGrid, 6);
+  return loadLibrary("/api/notes", { summary: "true", branch: getBranch() }, { summaryOnly });
 }
 
 /* ------------------------------------------------------------------ */
@@ -370,18 +357,35 @@ elements.browseForm?.addEventListener("submit", async (event) => {
 /* ------------------------------------------------------------------ */
 /*  Init                                                               */
 /* ------------------------------------------------------------------ */
+let activeBranch;
 initShellPage({
   onAuthResolved: async () => {
+    const picker = qs("#branchPicker");
+    if (picker.open) await new Promise(resolve => picker.addEventListener("close", resolve, { once: true }));
+    activeBranch = getBranch();
+    const home = loadHome();
     const query = new URLSearchParams(location.search).get("q");
-    if (query) {
+    if (query && !browseRequest) {
       elements.searchInput.value = query;
       elements.browseForm.requestSubmit();
     }
-    try {
-      await loadHome();
-    } catch (error) {
-      renderHomeFallback(error.message);
-      showToast(error.message, "error");
-    }
+    await home;
   }
+});
+
+// Discard the old branch's cursors, subjects and in-flight semester responses.
+qs("#branchPicker").addEventListener("close", () => {
+  if (activeBranch === undefined || activeBranch === getBranch()) return;
+  activeBranch = getBranch();
+  browseRequest++;
+  semesterLibrary = null;
+  selectedSubject = null;
+  subjectPanel.hidden = subjectSummary.hidden = true;
+  loadLibrary.reset();
+  for (const counter of [elements.heroNotesCount, elements.heroContributorsCount, elements.heroSavedCount,
+    ...semesterRow.querySelectorAll("span")]) counter.textContent = "—";
+  const filtered = elements.semesterFilter.value !== "all" ||
+    elements.categoryFilter.value !== "all" || elements.searchInput.value.trim();
+  loadHome(Boolean(filtered));
+  if (filtered) loadBrowseResults();
 });
