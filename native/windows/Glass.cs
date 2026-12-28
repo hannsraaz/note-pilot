@@ -5,12 +5,47 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace NotePilot {
-    // The same opaque wallpaper snapshot supplies the stage and every glass lens.
+    // Fast Liquid Glass surface: draws one wallpaper pass for the body and one
+    // ring pass for the refracted rim, with shared frozen pens/brushes and no
+    // global LayoutUpdated churn.
     public class Glass : Border {
         static BitmapSource paper;
         static FrameworkElement stage;
         static bool dark;
-        Point last;
+
+        static readonly Pen edgeLight, edgeDark;
+        static readonly Brush shineLight, shineDark;
+
+        static Glass(){
+            var lightGrad=new LinearGradientBrush{StartPoint=new Point(.25,0),EndPoint=new Point(.72,1)};
+            lightGrad.GradientStops.Add(new GradientStop(Color.FromArgb(254,255,255,255),0));
+            lightGrad.GradientStops.Add(new GradientStop(Color.FromArgb(50,170,188,218),.52));
+            lightGrad.GradientStops.Add(new GradientStop(Color.FromArgb(87,105,132,166),.94));
+            lightGrad.GradientStops.Add(new GradientStop(Color.FromArgb(166,255,255,255),1));
+            lightGrad.Freeze();
+            edgeLight=new Pen(lightGrad,1.25); edgeLight.Freeze();
+
+            var darkGrad=new LinearGradientBrush{StartPoint=new Point(.25,0),EndPoint=new Point(.72,1)};
+            darkGrad.GradientStops.Add(new GradientStop(Color.FromArgb(132,255,255,255),0));
+            darkGrad.GradientStops.Add(new GradientStop(Color.FromArgb(50,170,188,218),.52));
+            darkGrad.GradientStops.Add(new GradientStop(Color.FromArgb(87,105,132,166),.94));
+            darkGrad.GradientStops.Add(new GradientStop(Color.FromArgb(166,255,255,255),1));
+            darkGrad.Freeze();
+            edgeDark=new Pen(darkGrad,1.25); edgeDark.Freeze();
+
+            var sLight=new LinearGradientBrush(Color.FromArgb(82,255,255,255),Colors.Transparent,90);
+            sLight.GradientStops.Add(new GradientStop(Colors.Transparent,.18));
+            sLight.GradientStops.Add(new GradientStop(Color.FromArgb(24,53,80,120),1));
+            sLight.Freeze(); shineLight=sLight;
+
+            var sDark=new LinearGradientBrush(Color.FromArgb(32,255,255,255),Colors.Transparent,90);
+            sDark.GradientStops.Add(new GradientStop(Colors.Transparent,.18));
+            sDark.GradientStops.Add(new GradientStop(Color.FromArgb(24,53,80,120),1));
+            sDark.Freeze(); shineDark=sDark;
+        }
+
+        Point last=new Point(double.NaN,double.NaN);
+
         public static void Paint(Panel host,BitmapImage art,bool night){
             stage=host; dark=night;
             int w=(int)Math.Ceiling(host.ActualWidth), h=(int)Math.Ceiling(host.ActualHeight);
@@ -28,47 +63,77 @@ namespace NotePilot {
             }
             var target=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
             target.Render(visual); target.Freeze(); paper=target;
-            host.Background=new ImageBrush(paper);
-            Redraw(host);
+            var bg=new ImageBrush(paper); bg.Freeze();
+            host.Background=bg;
+            Redraw(host,true);
         }
-        public static void Redraw(DependencyObject root){
-            if(root is Glass)((Glass)root).InvalidateVisual();
-            for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)Redraw(VisualTreeHelper.GetChild(root,i));
+
+        public static void Redraw(DependencyObject root){Redraw(root,false);}
+
+        public static void Redraw(DependencyObject root,bool force){
+            if(root==null)return;
+            var g=root as Glass;
+            if(g!=null && g.IsVisible && stage!=null && stage.IsAncestorOf(g)){
+                Point p=g.TranslatePoint(new Point(),stage);
+                double h=g.ActualHeight;
+                bool visible=!(p.Y+h<-20 || p.Y>stage.ActualHeight+20);
+                if(visible && (force || Math.Abs(p.X-g.last.X)>=1.0 || Math.Abs(p.Y-g.last.Y)>=1.0)){
+                    g.last=p;
+                    g.InvalidateVisual();
+                }
+            }
+            int count=VisualTreeHelper.GetChildrenCount(root);
+            for(int i=0;i<count;i++)Redraw(VisualTreeHelper.GetChild(root,i),force);
         }
+
         public Glass(){
-            LayoutUpdated+=delegate{
-                if(stage==null||!IsVisible||!stage.IsAncestorOf(this))return;
-                Point p=TranslatePoint(new Point(),stage);
-                if(p!=last){last=p;InvalidateVisual();}
+            Loaded+=delegate{
+                if(stage!=null && stage.IsAncestorOf(this)){
+                    last=TranslatePoint(new Point(),stage);
+                    InvalidateVisual();
+                }
             };
         }
+
         protected override void OnRender(DrawingContext dc){
             double w=ActualWidth,h=ActualHeight,r=CornerRadius.TopLeft;
             if(w<2||h<2)return;
             Rect box=new Rect(.5,.5,w-1,h-1);
-            if(paper!=null && stage.IsAncestorOf(this) && !SystemParameters.HighContrast){
+            if(paper!=null && stage!=null && stage.IsAncestorOf(this) && !SystemParameters.HighContrast){
                 Point p=TranslatePoint(new Point(),stage);
-                if(p.Y+h<0||p.Y>stage.ActualHeight)return;
-                // Progressively inset the sampled wallpaper at the curved perimeter.
-                for(int i=0;i<=8 && i*2+2<Math.Min(w,h);i++){
-                    double offset=Math.Min(10,Math.Min(w,h)*.22)*Math.Pow(1-i/8.0,2);
-                    Rect band=box;band.Inflate(-i,-i);
-                    Rect source=band;source.Offset(p.X,p.Y);source.Inflate(-offset,-offset);
-                    var lens=new ImageBrush(paper){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=source};
-                    dc.DrawRoundedRectangle(lens,null,band,Math.Max(0,r-i),Math.Max(0,r-i));
+                if(p.Y+h<-20 || p.Y>stage.ActualHeight+20)return;
+                last=p;
+
+                // Single interior wallpaper sample (no stacked overdraw)
+                double rim=Math.Min(6.0,Math.Min(w,h)*.16);
+                Rect inner=box; inner.Inflate(-rim,-rim);
+                double innerR=Math.Max(0,r-rim);
+
+                Rect srcBody=new Rect(p.X,p.Y,box.Width,box.Height);
+                var bodyBrush=new ImageBrush(paper){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=srcBody};
+                bodyBrush.Freeze();
+                dc.DrawRoundedRectangle(bodyBrush,null,box,r,r);
+
+                // One refracted rim ring around the edge using EvenOdd fill
+                if(inner.Width>2 && inner.Height>2){
+                    double offset=Math.Min(8.0,Math.Min(w,h)*.18);
+                    Rect srcRim=box; srcRim.Offset(p.X,p.Y); srcRim.Inflate(-offset,-offset);
+                    if(srcRim.Width>0 && srcRim.Height>0){
+                        var ring=new GeometryGroup{FillRule=FillRule.EvenOdd};
+                        ring.Children.Add(new RectangleGeometry(box,r,r));
+                        ring.Children.Add(new RectangleGeometry(inner,innerR,innerR));
+                        ring.Freeze();
+                        var rimBrush=new ImageBrush(paper){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=srcRim};
+                        rimBrush.Freeze();
+                        dc.DrawGeometry(rimBrush,null,ring);
+                    }
                 }
-            }else dc.DrawRoundedRectangle(dark?Brushes.Black:Brushes.White,null,box,r,r);
-            var edge=new LinearGradientBrush();
-            edge.StartPoint=new Point(.25,0);edge.EndPoint=new Point(.72,1);
-            edge.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(dark?132:254),255,255,255),0));
-            edge.GradientStops.Add(new GradientStop(Color.FromArgb(50,170,188,218),.52));
-            edge.GradientStops.Add(new GradientStop(Color.FromArgb(87,105,132,166),.94));
-            edge.GradientStops.Add(new GradientStop(Color.FromArgb(166,255,255,255),1));
-            dc.DrawRoundedRectangle(Background,new Pen(edge,1.3),box,r,r);
-            var shine=new LinearGradientBrush(Color.FromArgb((byte)(dark?35:90),255,255,255),Colors.Transparent,90);
-            shine.GradientStops.Add(new GradientStop(Colors.Transparent,.18));
-            shine.GradientStops.Add(new GradientStop(Color.FromArgb(26,53,80,120),1));
-            dc.DrawRoundedRectangle(shine,null,box,r,r);
+            }else{
+                dc.DrawRoundedRectangle(dark?Brushes.Black:Brushes.White,null,box,r,r);
+            }
+
+            dc.DrawRoundedRectangle(Background,dark?edgeDark:edgeLight,box,r,r);
+            dc.DrawRoundedRectangle(dark?shineDark:shineLight,null,box,r,r);
         }
     }
 }

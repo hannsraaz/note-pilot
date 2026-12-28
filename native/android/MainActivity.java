@@ -101,7 +101,12 @@ public class MainActivity extends Screen {
         add(box,text(n.optString("description"),15,false),0);
         add(box,button("Open PDF",true,v->{popup.dismiss();read(n);}),0);
         add(box,button(marked(n)?"Remove from saved":"Save note",false,v->{
-            bookmarks.edit().putBoolean(n.optString("id"),!marked(n)).apply();
+            String noteId=n.optString("id");
+            bookmarks.edit().putBoolean(noteId,!marked(n)).apply();
+            if(Account.isSignedIn(this))worker.execute(()->{
+                try{Account.api(this,"POST","/api/notes/"+java.net.URLEncoder.encode(noteId,"UTF-8")+"/save",new JSONObject(),true);}
+                catch(Exception ignored){}
+            });
             popup.dismiss();filter();
         }),0);
         add(box,link("Close",v->popup.dismiss()),0);
@@ -147,6 +152,9 @@ public class MainActivity extends Screen {
         if(recent.getChildCount()==0)add(recent,text(state+" · No notes",15,false),0);
         for(int i=0;i<8;i++)counts[i].setText(quantity(total[i]));
     }
+    void openAccount(String view){
+        startActivity(new Intent(this,Account.class).putExtra("view",view));
+    }
     void web(String route){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://hannsraaz.github.io/note-pilot/"+route)));}
         catch(ActivityNotFoundException e){message("Open NotePilot in a browser for this feature.");}
@@ -169,7 +177,7 @@ public class MainActivity extends Screen {
         choose("NotePilot",options,item->{
             if(item.equals(options[0]))go(1);
             if(item.equals(options[1]))go(2);
-            if(item.equals(options[2]))web("upload.html");
+            if(item.equals(options[2]))openAccount("upload");
             if(item.equals(options[3]))choose("Branch",new String[]{"All branches","IT","CSE","ME","ECE"},s->{
                 branch=s;subject="All subjects";populate();
             });
@@ -191,7 +199,7 @@ public class MainActivity extends Screen {
         if(getResources().getConfiguration().screenWidthDp>=360)bar.addView(icon("download",v->choose("Get NotePilot",new String[]{"Windows installer","Android APK"},s->web("downloads/"+(s.startsWith("Windows")?"NotePilot-Setup.exe?v=2":"NotePilot-Android.apk")))),dp(44),dp(44));
         bar.addView(icon("search",v->{go(2);search.post(()->{search.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search,0);});}),dp(44),dp(44));
         bar.addView(icon("theme",v->change("dark",!dark)),dp(44),dp(44));
-        bar.addView(icon("account",v->web("dashboard.html")),dp(44),dp(44));
+        bar.addView(icon("account",v->openAccount("dashboard")),dp(44),dp(44));
         bar.addView(icon("menu",v->menu()),dp(44),dp(44));
         add(root,bar,0);
     }
@@ -206,7 +214,7 @@ public class MainActivity extends Screen {
         TextView intro=text("Find college notes by subject across eight semesters, or share your own PDF.",15,false);
         intro.setTextColor(muted);intro.setLineSpacing(dp(4),1);intro.setPadding(0,dp(10),0,dp(16));add(hero,intro,0);
         LinearLayout actions=stack(false);
-        Button upload=button("Upload notes",false,v->web("upload.html"));lens(upload,0x35d88568,23);
+        Button upload=button("Upload notes",false,v->openAccount("upload"));lens(upload,0x35d88568,23);
         add(actions,upload,0);add(actions,button("Browse notes",true,v->go(2)),0);add(hero,actions,0);
         LinearLayout block=section(),line=stack(false);
         add(line,heading("Browse by semester",21),1);

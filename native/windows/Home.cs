@@ -35,7 +35,9 @@ partial class Pilot {
         Btn("Semesters").Click+=delegate{Go("SemesterTitle");};
         foreach(string name in new[]{"Browse","BrowseNav","Submit"})Btn(name).Click+=delegate{Go("Library");};
         Btn("All").Click+=delegate{Choose(0);};
-        foreach(string name in new[]{"Upload","UploadNav"})Btn(name).Click+=delegate{Web("upload.html");};
+        LoadSession();
+        UpdateAccountBadge();
+        foreach(string name in new[]{"Upload","UploadNav"})Btn(name).Click+=delegate{OpenAccount("upload");};
         Btn("Downloads").Click+=delegate{
             var options=new ContextMenu{PlacementTarget=Btn("Downloads"),Placement=PlacementMode.Bottom};
             var desktop=new MenuItem{Header="Windows installer"};
@@ -44,14 +46,15 @@ partial class Pilot {
             phone.Click+=delegate{Web("downloads/NotePilot-Android.apk");};
             options.Items.Add(desktop);options.Items.Add(phone);options.IsOpen=true;
         };
-        Btn("Account").Click+=delegate{Web("dashboard.html");};
+        Btn("Account").Click+=delegate{OpenAccount("dashboard");};
         Btn("Find").Click+=delegate{Go("Library");search.Focus();};
         Btn("Close").Click+=delegate{Close();};
         window.PreviewKeyDown+=(sender,e)=>{
-            if(e.Key==Key.Escape)Close();
-            if(e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control){Close();Go("Library");search.Focus();e.Handled=true;}
+            if(e.Key==Key.Escape){Close();CloseAccount();}
+            if(e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control){Close();CloseAccount();Go("Library");search.Focus();e.Handled=true;}
         };
         stage.SizeChanged+=delegate{Layout();};
+        page.ScrollChanged+=delegate{Glass.Redraw(page);};
         Btn("Theme").Click+=delegate{
             Theme(!dark);
             try{Store("dark.json",dark);}catch(IOException){}

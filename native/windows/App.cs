@@ -81,12 +81,16 @@ partial class Pilot {
         saved.Click+=delegate{Filter(false);};
         Setup();
         Btn("Refresh").Click+=async delegate{await Refresh();};
-        Btn("Bookmark").Click+=delegate{
+        Btn("Bookmark").Click+=async delegate{
             var n=Selected;
             var next=new HashSet<string>(marks);
             if(!next.Add(n.id)) next.Remove(n.id);
             try{Store("saved.json",next); marks=next; Filter(false);}
             catch(Exception){Label("Message").Text="Could not save the bookmark.";}
+            if(session!=null && !String.IsNullOrEmpty(session.token)){
+                try{await ApiAsync<Dictionary<string,object>>("POST","/api/notes/"+Uri.EscapeDataString(n.id)+"/save",new{},true);}
+                catch(Exception){}
+            }
         };
         Btn("Read").Click+=async delegate{await Open(false);};
         Btn("Export").Click+=async delegate{await Open(true);};
@@ -204,6 +208,9 @@ partial class Pilot {
                 if(p.UI<Grid>("Overlay").Visibility!=Visibility.Visible || p.Label("Heading").Text!=n.title)
                     throw new Exception("Note details");
                 p.Close();
+                p.OpenAccount("dashboard");
+                p.Preview("Windows-Login");
+                p.CloseAccount();
                 p.window.Width=840;p.window.UpdateLayout();
                 p.page.ScrollToTop();p.window.UpdateLayout();
                 if(p.Btn("Account").ActualWidth<40)throw new Exception("Narrow toolbar");

@@ -8,7 +8,6 @@
   <SolidColorBrush x:Key="Inset" Color="#5DEBF4FF"/>
   <Style TargetType="g:Glass">
    <Setter Property="Background" Value="{DynamicResource Pane}"/><Setter Property="CornerRadius" Value="22"/>
-   <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#20395D" BlurRadius="20" ShadowDepth="5" Direction="270" Opacity=".13"/></Setter.Value></Setter>
   </Style>
   <Style TargetType="Button">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Inset}"/>
@@ -114,6 +113,7 @@
    </StackPanel>
   </ScrollViewer>
   <g:Glass Style="{StaticResource {x:Type g:Glass}}" Name="Toolbar" VerticalAlignment="Top" CornerRadius="26" Margin="28,12" Padding="12,10" MaxWidth="1220">
+   <g:Glass.Effect><DropShadowEffect Color="#20395D" BlurRadius="18" ShadowDepth="4" Direction="270" Opacity=".14"/></g:Glass.Effect>
    <DockPanel LastChildFill="False">
     <Button Name="Home" Style="{StaticResource Link}" Foreground="{DynamicResource Accent}">
      <StackPanel Orientation="Horizontal">

@@ -7,7 +7,7 @@ $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 Copy-Item "$root\windows\installer.nsi","$root\windows\NotePilot.ico" $build
 Push-Location $build
 try {
-    & "$fx\csc.exe" /nologo /target:winexe /codepage:65001 /optimize /win32icon:NotePilot.ico /out:NotePilot.exe "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Web.Extensions.dll "/resource:$PSScriptRoot\Main.xaml,Main.xaml" "/resource:$root\assets\app-192.png,logo" "/resource:$root\assets\study-background.png,art" "/resource:$root\assets\study-background-dark.png,night" "$PSScriptRoot\Home.cs" "$PSScriptRoot\Glass.cs" "$PSScriptRoot\App.cs"
+    & "$fx\csc.exe" /nologo /target:winexe /codepage:65001 /optimize /win32icon:NotePilot.ico /out:NotePilot.exe "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Web.Extensions.dll,System.Security.dll "/resource:$PSScriptRoot\Main.xaml,Main.xaml" "/resource:$root\assets\app-192.png,logo" "/resource:$root\assets\study-background.png,art" "/resource:$root\assets\study-background-dark.png,night" "$PSScriptRoot\Home.cs" "$PSScriptRoot\Glass.cs" "$PSScriptRoot\Account.cs" "$PSScriptRoot\App.cs"
     if($LASTEXITCODE){throw "Desktop build failed"}
     & $NSIS /V2 installer.nsi
     if($LASTEXITCODE){throw "Installer build failed"}
