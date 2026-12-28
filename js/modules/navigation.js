@@ -3,8 +3,8 @@ import { getInitials } from "./utils.js";
 import { initTheme, toggleTheme } from "./theme.js";
 
 const items = [
-  ["library", "Library", "#browse-section"],
   ["semesters", "Semesters", "#semester-section"],
+  ["library", "Library", "#browse-section"],
   ["upload", "Upload", "./upload.html"]
 ];
 
