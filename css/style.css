@@ -302,7 +302,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .np-layout, .workspace, .page.note-page { max-width: 1220px; margin: auto; padding: 2rem 1.5rem 5rem; }
 .np-main {
   display: grid;
-  grid-template-columns: minmax(0,1fr) 310px;
+  grid-template-columns: minmax(0,1fr);
   gap: 2.25rem 1.75rem;
   align-items: start;
 }
@@ -505,9 +505,18 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* --- Notes Grid (Browse) --- */
 .np-notes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 1rem;
 }
+
+/* A long file name or tag must wrap inside its own grid track. */
+.np-notes-grid .note-card {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.np-notes-grid .note-card-top { flex-wrap: wrap; }
+.np-notes-grid .note-author-copy { min-width: 0; }
 
 .np-note-card {
   display: flex;
@@ -621,72 +630,12 @@ ul { margin: 0; padding: 0; list-style: none; }
   gap: 0.5rem;
 }
 
-/* --- Right Sidebar --- */
-.np-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  position: sticky;
-  top: 72px;
-}
-
-.np-sidebar-card {
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  padding: 1.25rem;
-  background: var(--bg);
-}
-
-.np-sidebar-card-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.np-sidebar-card-header svg { color: var(--text-secondary); }
-
-.np-sidebar-card-header h3 {
-  font-size: var(--body-size);
-  font-weight: 700;
-}
-
-/* Library Stats */
-.np-library-stats {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-}
-
-.np-lib-stat {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.np-lib-stat svg {
-  color: var(--text-tertiary);
-  flex-shrink: 0;
-}
-
-.np-lib-stat strong {
-  display: block;
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.np-lib-stat span {
-  font-size: var(--caption-size);
-  color: var(--text-tertiary);
-}
-
-/* Trending List */
+/* Top notes share the full library width below recent uploads. */
 .np-trending-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: .75rem;
+  padding: 1rem;
 }
 
 .np-trending-item {
@@ -767,9 +716,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 #subjectSummary { font-weight: 600; overflow-wrap: anywhere; }
 
 /* --- Search Inline Bar --- */
+#browse-section { container: library / inline-size; }
 .np-search-bar-inline {
   display: grid;
-  grid-template-columns: 1fr auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: 0.75rem;
   align-items: center;
 }
@@ -1391,13 +1341,11 @@ body:has(dialog[open]) { overflow: hidden; }
 .np-nav-link { display: inline-flex; align-items: center; }
 .np-section-header h2 { font-size: var(--h2-size); letter-spacing: -.035em; }
 .np-view-all { color: var(--primary); font-size: var(--body-size); }
-.np-recent-list, .np-sidebar-card, .np-note-card, .np-empty-state {
+.np-recent-list, .np-note-card, .np-empty-state {
   background: var(--bg-elevated);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
-.np-sidebar { position: static; }
-.np-sidebar-card-header svg, .np-lib-stat svg { color: var(--primary); }
 .auth-showcase { background: var(--bg-secondary); border-radius: 26px; }
 .auth-art { max-height: 320px; margin: auto; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
@@ -1423,8 +1371,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .np-logo, .text-link, h1, h2 { color: var(--primary); }
 .note-card h3 { font-size: 1.125rem; letter-spacing: -.02em; }
 .note-card p { margin-top: .3rem; }
-.np-sidebar section + section { border-top: 1px solid var(--border); padding-top: 1.25rem; }
-.np-hero-actions svg, .np-sidebar-card-header svg { display: none; }
+.np-hero-actions svg { display: none; }
 .np-btn, .button { min-height: 44px; }
 
 /* --- Reduced Motion --- */
@@ -1440,7 +1387,6 @@ body:has(dialog[open]) { overflow: hidden; }
 /* --- Responsive --- */
 @media (max-width: 1180px) {
   .np-semester-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
-  .np-sidebar { position: static; }
 
 
   .notes-grid, .notes-grid-featured, .overview-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -1449,7 +1395,6 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 
 @media (max-width: 980px) {
-  .np-main { grid-template-columns: minmax(0,1fr); }
   .np-nav, #signOut { display: none; }
   .np-search-trigger {
     display: inline-grid;
@@ -1491,7 +1436,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .auth-art { display: none; }
   .theme-toggle-floating { top: 1rem; right: 1rem; }
   .np-search-bar-inline { grid-template-columns: 1fr; }
-  .np-notes-grid { grid-template-columns: 1fr; }
+  .np-notes-grid { grid-template-columns: minmax(0, 1fr); }
   .np-recent-item { grid-template-columns: 36px minmax(0,1fr) auto; gap: .5rem; }
   .np-recent-time { display: none; }
 

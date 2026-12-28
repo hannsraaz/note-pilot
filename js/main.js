@@ -26,9 +26,6 @@ const elements = {
   searchInput: qs("#searchInput"),
   semesterFilter: qs("#semesterFilter"),
   categoryFilter: qs("#categoryFilter"),
-  heroNotesCount: qs("#heroNotesCount"),
-  heroContributorsCount: qs("#heroContributorsCount"),
-  heroSavedCount: qs("#heroSavedCount"),
   trendingSidebar: qs("#trendingSidebar"),
   trendingGrid: qs("#trendingGrid")
 };
@@ -164,17 +161,12 @@ function updateHomeSummary(page) {
   }
   renderRecentList(elements.recentGrid, page.notes.slice(0, 6));
   renderTrendingSidebar(elements.trendingSidebar, page.trending);
-  const stats = page.stats;
-  elements.heroNotesCount.textContent = formatNumber(stats.total);
-  elements.heroContributorsCount.textContent = formatNumber(stats.contributors);
-  elements.heroSavedCount.textContent = formatNumber(stats.downloads);
   if (page.legacy && page.notes.length === libraryLimit) {
-    qs("#overviewTitle").textContent = "Latest 30 uploads";
     for (const card of document.querySelectorAll(".np-semester-card")) {
       card.querySelector("span").textContent = "Browse notes";
     }
   } else {
-    updateSemesterCounts(stats.semesters);
+    updateSemesterCounts(page.stats.semesters);
   }
 }
 
@@ -382,8 +374,7 @@ qs("#branchPicker").addEventListener("close", () => {
   selectedSubject = null;
   subjectPanel.hidden = subjectSummary.hidden = true;
   loadLibrary.reset();
-  for (const counter of [elements.heroNotesCount, elements.heroContributorsCount, elements.heroSavedCount,
-    ...semesterRow.querySelectorAll("span")]) counter.textContent = "—";
+  for (const counter of semesterRow.querySelectorAll("span")) counter.textContent = "—";
   const filtered = elements.semesterFilter.value !== "all" ||
     elements.categoryFilter.value !== "all" || elements.searchInput.value.trim();
   loadHome(Boolean(filtered));

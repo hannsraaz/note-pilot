@@ -218,7 +218,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 .glass.np-semester-card.is-active { background: color-mix(in srgb, var(--sage) 32%, var(--panel)); }
 .glass.toast { border-inline-start: 4px solid var(--terracotta); }
 .glass.toast.is-success { border-color: var(--sage); }
-.glass.panel :is(h2, .np-lib-stat strong) { color: var(--link); }
+.glass.panel h2 { color: var(--link); }
 .glass.panel .preview-cover { background: transparent; border-color: var(--line); }
 .glass.panel .divider-line span { background: transparent; }
 .glass.panel .divider-line::before { display: none; }
@@ -255,7 +255,12 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   background: var(--line);
 }
 .np-recent-icon { background: var(--accent-fill); color: var(--link); border: 0; border-radius: 11px; }
-.np-search-bar-inline { padding: .65rem; gap: .5rem; border-radius: 32px; }
+.np-search-bar-inline { padding: .65rem; gap: .75rem; border-radius: 32px; }
+.np-search-bar-inline > :is(select,button,.np-search-input-wrap) {
+  min-width: 0;
+  max-width: 100%;
+  scroll-margin-top: 96px;
+}
 .np-search-bar-inline :is(select,.np-search-input-wrap) {
   min-width: 0;
   min-height: 44px;
@@ -287,13 +292,18 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   .np-topbar-inner { height: 56px; padding: 0 6px 0 14px; gap: 0; }
   .np-topbar-right { gap: 0; }
   .np-topbar .np-search-trigger { min-width: 44px; background: transparent; }
-  .np-search-bar-inline { grid-template-columns: 1fr 1fr; border-radius: 25px; }
-  .np-search-input-wrap, .np-search-bar-inline button { grid-column: 1 / -1; }
+}
+@container library (max-width: 980px) {
+  .np-search-bar-inline { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 25px; }
+  .np-search-bar-inline > :is(.np-search-input-wrap, button) { grid-column: 1 / -1; }
+  .np-search-bar-inline :is(select, input) { font-size: 1rem; }
+}
+@container library (max-width: 480px) {
+  .np-search-bar-inline { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   .np-hero-actions .np-btn { font-size: .875rem; }
   .np-semester-card { padding: .95rem; }
-  .np-search-bar-inline { grid-template-columns: minmax(0,1fr); }
   .np-section-header { flex-wrap: wrap; gap: .25rem; }
   .np-hero-content { padding-top: .5rem; }
 }
