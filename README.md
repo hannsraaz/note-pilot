@@ -15,12 +15,12 @@ Each PDF can be up to **25 MB**. Uploads go to Google Drive, where **anyone with
 
 ## Install NotePilot
 
-- **Android** — Open [NotePilot](https://hannsraaz.github.io/note-pilot/) in a regular Chrome tab. Choose **Download → Install on Android** when available, or use Chrome's **Add to Home screen → Install**.
-- **Windows** — Choose **Download → Download for Windows** on the website, then run [`NotePilot-Setup.exe`](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe) to add Start menu and desktop shortcuts for the current user. The shortcuts launch the live site in its own Edge or Chrome window. Remove them through Windows Settings → Apps → Installed apps.
+- **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Android.apk) and open it to install the native app with a built-in PDF reader.
+- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe?v=2) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
 
-Both versions need an internet connection to access notes. The service worker shows a retry page when a navigation fails offline. It does not save private pages or PDFs for offline use.
+Both apps cache opened PDFs and save bookmarks on the device. Use the website for sign-in, uploads and discussions.
 
-The [native Android and Windows clients](native/README.md) have separate build instructions. Building them leaves the published web app downloads unchanged.
+The [native Android and Windows clients](native/README.md) have separate build instructions. Building them leaves the published downloads unchanged.
 
 ## Run the frontend locally
 

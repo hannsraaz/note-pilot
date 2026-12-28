@@ -98,14 +98,14 @@ export function initNavigation(user, onLogout) {
     </div>
     <section class="download-windows">
       <h3>Windows</h3>
-      <p>Open NotePilot in its own Edge or Chrome window. The installer is unsigned, so Windows may show a warning.</p>
-      <a class="button button-primary" href="./downloads/NotePilot-Setup.exe" download="NotePilot-Setup.exe">Download for Windows</a>
+      <p>Browse notes and open PDFs in your default reader. Windows may warn you because the installer is unsigned.</p>
+      <a class="button button-primary" href="./downloads/NotePilot-Setup.exe?v=2" download="NotePilot-Setup.exe">Download for Windows</a>
     </section>
     <section class="download-android">
-      <h3>Android</h3>
-      <img src="./assets/install-android.png" width="120" height="120" alt="Scan to open NotePilot on your Android phone" loading="lazy">
-      <p id="installHelp" role="status">Scan this code with your phone. In Chrome, open the menu and choose Add to Home screen, then Install.</p>
-      <button class="button button-primary hidden" id="installApp" type="button">Install on Android</button>
+      <h3>Android 8.0+</h3>
+      <img src="./assets/android-apk.png" width="120" height="120" alt="Scan to download the Android APK" loading="lazy">
+      <p>Read PDFs in the app, even offline after opening them once. Open the APK to install.</p>
+      <a class="button button-primary" href="./downloads/NotePilot-Android.apk" download="NotePilot-Android.apk">Download Android APK</a>
     </section>
   </dialog>
   <dialog class="glass" data-refract id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
