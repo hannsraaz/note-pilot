@@ -13,6 +13,15 @@ NotePilot is a college PDF library. Students can browse eight semesters, find no
 
 Each PDF can be up to **25 MB**. Uploads go to Google Drive, where **anyone with the link can view the file**. Only upload material you have permission to share.
 
+## Install NotePilot
+
+- **Android** — Open [NotePilot](https://hannsraaz.github.io/note-pilot/) in a regular Chrome tab. Choose **Install NotePilot** in the mobile menu when available, or use Chrome's **Add to Home screen → Install**.
+- **Windows** — Run `NotePilot-Setup.exe` to add Start menu and desktop shortcuts for the current user. The shortcuts launch the live site in its own Edge or Chrome window. Remove them through Windows Settings → Apps → Installed apps.
+
+Both versions need an internet connection to access notes. The service worker shows a retry page when a navigation fails offline. It does not save private pages or PDFs for offline use.
+
+To build the Windows installer, install NSIS 3 and run `makensis windows/installer.nsi` from the repository root. The unsigned installer is written to `windows/NotePilot-Setup.exe`. The [installer source](windows/installer.nsi) targets the live GitHub Pages URL.
+
 ## Run the frontend locally
 
 The frontend uses HTML, CSS, and JavaScript modules. It needs no build step or npm install.

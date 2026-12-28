@@ -1,3 +1,4 @@
+import { initInstall } from "./install.js";
 import { BRANCHES, getBranch, rememberBranch } from "./constants.js";
 import { getInitials } from "./utils.js";
 import { initTheme, toggleTheme } from "./theme.js";
@@ -113,6 +114,7 @@ export function initNavigation(user, onLogout) {
     <nav aria-label="Mobile">
       ${links("np-mobile-nav-link")}
       <button type="button" class="np-mobile-nav-link" data-branch-switch aria-haspopup="dialog"></button>
+      <button class="np-mobile-nav-link hidden" id="installApp" type="button">Install NotePilot</button>
       <a class="np-mobile-nav-link" href="./login.html" id="mobileAuthLink">Sign in</a>
       <button class="np-mobile-nav-link hidden" type="button" id="mobileSignOut">Sign out</button>
     </nav>
@@ -122,6 +124,7 @@ export function initNavigation(user, onLogout) {
   window.addEventListener("hashchange", syncCurrentPage);
   updateAuthShell(user);
   initTheme();
+  initInstall(document.getElementById("installApp"));
   const theme = header.querySelector("[data-theme-toggle]");
   theme.addEventListener("click", event => toggleTheme(event, theme));
   document.getElementById("mobileSignOut").addEventListener("click", onLogout);
