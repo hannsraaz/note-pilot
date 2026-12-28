@@ -1,0 +1,75 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="NotePilot" Width="1080" Height="730" MinWidth="790" MinHeight="550" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="15" Foreground="#1E293B" Background="#F8F9FC">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#EDF3FB"/><Setter Property="Foreground" Value="#334D72"/>
+   <Setter Property="Padding" Value="16,10"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".82"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".65"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBox"><Setter Property="Padding" Value="9,7"/><Setter Property="Margin" Value="0,0,8,0"/></Style>
+ </Window.Resources>
+ <Grid>
+  <Image Name="Art" Stretch="UniformToFill" Opacity=".65"/>
+  <Grid Margin="30,20,30,26">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+   <DockPanel Margin="0,0,0,20">
+    <Button Name="Refresh" DockPanel.Dock="Right" Content="Refresh library"/>
+    <Image Name="Logo" Width="44" Margin="0,0,12,0"/>
+    <TextBlock FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" Text="NotePilot"/>
+   </DockPanel>
+   <Border Grid.Row="1" CornerRadius="16" Padding="14" Background="#F8FFFFFF">
+    <StackPanel>
+     <Grid Margin="0,0,0,12">
+      <TextBox Name="Search" AutomationProperties.Name="Search notes" Padding="10,8" Background="#F0F4FA" BorderThickness="0"/>
+      <TextBlock Name="Hint" Margin="12,8" IsHitTestVisible="False" Foreground="#546782" Text="Search titles, subjects or keywords"/>
+     </Grid>
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <ComboBox Name="Branch" AutomationProperties.Name="Branch"/>
+      <ComboBox Name="Semester" Grid.Column="1" AutomationProperties.Name="Semester"/>
+      <ComboBox Name="Subject" Grid.Column="2" AutomationProperties.Name="Subject"/>
+      <CheckBox Name="Saved" Grid.Column="3" VerticalAlignment="Center" Margin="8,0" Content="Saved only"/>
+     </Grid>
+    </StackPanel>
+   </Border>
+   <Border Grid.Row="2" Background="#ECF8F9FC" CornerRadius="8" Margin="0,12" Padding="10,6" HorizontalAlignment="Left">
+    <TextBlock Name="Status" FontWeight="SemiBold"/>
+   </Border>
+   <Grid Grid.Row="3">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Border CornerRadius="16" Background="#F8FFFFFF" Padding="10">
+     <ListBox Name="Notes" AutomationProperties.Name="Notes" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+      <ListBox.ItemTemplate><DataTemplate>
+       <StackPanel Margin="12,10">
+        <TextBlock Text="{Binding title}" TextTrimming="CharacterEllipsis" FontSize="17" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding Summary}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" FontSize="14"/>
+       </StackPanel>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </Border>
+    <Border Grid.Column="1" Margin="16,0,0,0" Background="#F8FFFFFF" CornerRadius="16" Padding="22">
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Name="Detail">
+       <TextBlock Name="Meta" Foreground="#466386" TextWrapping="Wrap"/>
+       <TextBlock Name="Heading" FontSize="24" FontWeight="SemiBold" Margin="0,10" TextWrapping="Wrap"/>
+       <TextBlock Name="Info" TextWrapping="Wrap" Foreground="#455871" Margin="0,0,0,18"/>
+       <Button Name="Read" Background="#506B94" Foreground="White" Content="Open PDF"/>
+       <Button Name="Bookmark" Margin="0,8" Content="Save note"/>
+       <Button Name="Export" Content="Save PDF as…"/>
+       <TextBlock Name="Message" Margin="0,14" TextWrapping="Wrap"/>
+      </StackPanel>
+     </ScrollViewer>
+    </Border>
+   </Grid>
+  </Grid>
+ </Grid>
+</Window>

@@ -20,7 +20,7 @@ Each PDF can be up to **25 MB**. Uploads go to Google Drive, where **anyone with
 
 Both versions need an internet connection to access notes. The service worker shows a retry page when a navigation fails offline. It does not save private pages or PDFs for offline use.
 
-To build the Windows installer, install NSIS 3 and run `makensis windows/installer.nsi` from the repository root. The unsigned installer is written to `windows/NotePilot-Setup.exe`. After testing a new build, copy it into `downloads/` for publication. The [installer source](windows/installer.nsi) targets the live GitHub Pages URL.
+The [native Android and Windows clients](native/README.md) have separate build instructions. Building them leaves the published web app downloads unchanged.
 
 ## Run the frontend locally
 

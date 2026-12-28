@@ -1,0 +1,211 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Net.Http;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media.Imaging;
+using System.Web.Script.Serialization;
+using System.Text.RegularExpressions;
+
+public class Note {
+    public string id {get;set;}
+    public string title {get;set;}
+    public string description {get;set;}
+    public string semester {get;set;}
+    public string subject {get;set;}
+    public string category {get;set;}
+    public string[] branches {get;set;}
+    public string downloadUrl {get;set;}
+    public string Summary {get{return subject+"   ·   "+semester;}}
+}
+public class Batch {
+    public Note[] notes;
+    public string nextCursor;
+}
+class Pilot {
+    readonly Window window;
+    readonly ListBox list;
+    readonly ComboBox branch,semester,subject;
+    readonly CheckBox saved;
+    readonly TextBox search;
+    readonly string dir;
+    readonly JavaScriptSerializer json=new JavaScriptSerializer { MaxJsonLength=16000000 };
+    readonly HttpClient http=new HttpClient {Timeout=TimeSpan.FromSeconds(60)};
+    List<Note> catalog=new List<Note>();
+    HashSet<string> marks=new HashSet<string>();
+    bool filtering, busy;
+    string state="Loading…";
+    T UI<T>(string name) where T:class {return (T)window.FindName(name);}
+    Button Btn(string name){return UI<Button>(name);}
+    TextBlock Label(string name){return UI<TextBlock>(name);}
+    Note Selected {get{return list.SelectedItem as Note;}}
+    static Stream Resource(string name){return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);}
+    static BitmapImage Picture(string name){
+        using(var s=Resource(name)){
+            var img=new BitmapImage();
+            img.BeginInit(); img.CacheOption=BitmapCacheOption.OnLoad; img.StreamSource=s; img.EndInit();
+            return img;
+        }
+    }
+    T Load<T>(string name,T fallback){
+        try{return json.Deserialize<T>(File.ReadAllText(Path.Combine(dir,name)));}
+        catch(Exception){return fallback;}
+    }
+    void Store(string name,object value){
+        string dest=Path.Combine(dir,name), temp=dest+".tmp";
+        File.WriteAllText(temp,json.Serialize(value));
+        if(File.Exists(dest)) File.Replace(temp,dest,null); else File.Move(temp,dest);
+    }
+    Pilot(string folder){
+        dir=folder;
+        Directory.CreateDirectory(dir);
+        using(var stream=Resource("Main.xaml")) window=(Window)XamlReader.Load(stream);
+        UI<Image>("Art").Source=Picture("art");
+        UI<Image>("Logo").Source=window.Icon=Picture("logo");
+        list=UI<ListBox>("Notes"); saved=UI<CheckBox>("Saved"); search=UI<TextBox>("Search");
+        semester=UI<ComboBox>("Semester"); subject=UI<ComboBox>("Subject"); branch=UI<ComboBox>("Branch");
+        branch.ItemsSource=new[]{"All branches","IT","CSE","ECE","ME"};
+        semester.ItemsSource=new[]{"All semesters"}.Concat(Enumerable.Range(1,8).Select(i=>"Semester "+i));
+        branch.SelectedIndex=semester.SelectedIndex=0;
+        catalog=Load("catalog.json",catalog);
+        marks=new HashSet<string>(Load("saved.json",new string[0]));
+        branch.SelectionChanged+=delegate{Filter(true);};
+        semester.SelectionChanged+=delegate{Filter(true);};
+        subject.SelectionChanged+=delegate{Filter(false);};
+        search.TextChanged+=delegate{Filter(false);};
+        saved.Click+=delegate{Filter(false);};
+        list.SelectionChanged+=delegate{Details();};
+        Btn("Refresh").Click+=async delegate{await Refresh();};
+        Btn("Bookmark").Click+=delegate{
+            var n=Selected;
+            var next=new HashSet<string>(marks);
+            if(!next.Add(n.id)) next.Remove(n.id);
+            try{Store("saved.json",next); marks=next; Filter(false);}
+            catch(Exception){Label("Message").Text="Could not save the bookmark.";}
+        };
+        Btn("Read").Click+=async delegate{await Open(false);};
+        Btn("Export").Click+=async delegate{await Open(true);};
+        Filter(true);
+    }
+    async Task Refresh(){
+        Btn("Refresh").IsEnabled=false;
+        state="Updating…"; Filter(false);
+        try{
+            var next=new List<Note>();
+            string cursor="";
+            do{
+                string data=await http.GetStringAsync("https://note-pilot-api.hannsraaz.workers.dev/api/notes?paginated=true&limit=100&cursor="+Uri.EscapeDataString(cursor));
+                var page=json.Deserialize<Batch>(data);
+                next.AddRange(page.notes);
+                cursor=page.nextCursor;
+            }while(!String.IsNullOrEmpty(cursor));
+            catalog=next;
+            state="Library";
+            Store("catalog.json",catalog);
+        }catch(Exception){state=catalog.Count==0?"Couldn’t load notes. Try Refresh":"Showing local library";}
+        Btn("Refresh").IsEnabled=true;
+        Filter(true);
+    }
+    void Filter(bool reset){
+        if(filtering)return;
+        filtering=true;
+        var old=Selected;
+        var group=catalog.Where(n=>(branch.SelectedIndex==0 || (n.branches!=null && n.branches.Contains((string)branch.SelectedItem))) &&
+            (semester.SelectedIndex==0 || n.semester==(string)semester.SelectedItem));
+        if(reset){
+            var prev=subject.SelectedItem;
+            subject.ItemsSource=new[]{"All subjects"}.Concat(group.Select(n=>n.subject).Where(s=>!String.IsNullOrEmpty(s)).Distinct().OrderBy(s=>s)).ToArray();
+            subject.SelectedItem=prev;
+            if(subject.SelectedIndex<0)subject.SelectedIndex=0;
+        }
+        Label("Hint").Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
+        var results=group.Where(n=>(subject.SelectedIndex==0 || n.subject==(string)subject.SelectedItem)
+            && (saved.IsChecked!=true || marks.Contains(n.id))
+            && (n.title+" "+n.Summary+" "+n.description+" "+n.category).IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0).ToList();
+        list.ItemsSource=results;
+        list.SelectedItem=results.FirstOrDefault(n=>old!=null && n.id==old.id)??results.FirstOrDefault();
+        Label("Status").Text=state+"   ·   "+(results.Count==0?"No matching notes":results.Count==1?"1 note":results.Count+" notes");
+        filtering=false; Details();
+    }
+    void Details(){
+        var n=Selected;
+        UI<StackPanel>("Detail").Visibility=n==null?Visibility.Collapsed:Visibility.Visible;
+        if(n==null)return;
+        Label("Heading").Text=n.title;
+        Label("Meta").Text=n.Summary;
+        Label("Info").Text=n.category+"   ·   "+String.Join(", ",n.branches??new string[0])+"\n\n"+n.description;
+        Btn("Bookmark").Content=marks.Contains(n.id)?"Remove from saved":"Save note";
+        Label("Message").Text=busy?"Downloading PDF…":"";
+    }
+    async Task<string> Fetch(Note n){
+        var m=Regex.Match(n.downloadUrl??"","[?&]id=([A-Za-z0-9_-]{10,150})(?:&|$)");
+        if(!m.Success)throw new InvalidDataException();
+        string id=m.Groups[1].Value, file=Path.Combine(dir,id+".pdf");
+        if(File.Exists(file))return file;
+        string tmp=file+"."+Guid.NewGuid()+".part";
+        try{
+            using(var response=await http.GetAsync("https://drive.usercontent.google.com/download?export=download&confirm=t&id="+id,HttpCompletionOption.ResponseHeadersRead)){
+                response.EnsureSuccessStatusCode();
+                using(var src=await response.Content.ReadAsStreamAsync())
+                using(var dest=File.Create(tmp)){
+                    byte[] buf=new byte[65536]; int count;
+                    while((count=await src.ReadAsync(buf,0,buf.Length))>0){
+                        if(dest.Length+count>104857600)throw new InvalidDataException();
+                        await dest.WriteAsync(buf,0,count);
+                    }
+                    dest.Position=0;
+                    foreach(byte b in System.Text.Encoding.ASCII.GetBytes("%PDF-"))
+                        if(dest.ReadByte()!=b)throw new InvalidDataException();
+                }
+            }
+            File.Move(tmp,file);
+            return file;
+        }finally{if(File.Exists(tmp))File.Delete(tmp);}
+    }
+    async Task Open(bool export){
+        var n=Selected;
+        if(busy||n==null)return;
+        busy=true;
+        Btn("Read").IsEnabled=Btn("Export").IsEnabled=false;
+        Details();
+        try{
+            string file=await Fetch(n);
+            if(export){
+                var dlg=new Microsoft.Win32.SaveFileDialog {Filter="PDF files|*.pdf",FileName="NotePilot.pdf"};
+                if(dlg.ShowDialog(window)==true){
+                    if(!dlg.FileName.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase))throw new IOException();
+                    File.Copy(file,dlg.FileName,true);
+                }
+            }else System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file){UseShellExecute=true});
+            Label("Message").Text=Selected==n?"Available offline":"";
+        }catch(Exception){Label("Message").Text="Couldn’t open this PDF. Check your connection or try Save PDF as…";}
+        finally{busy=false; Btn("Read").IsEnabled=Btn("Export").IsEnabled=true;}
+    }
+    [STAThread] static int Main(string[] args){
+        System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+        var app=new Application();
+        bool test=args.Length==2 && args[0]=="--smoke";
+        var p=new Pilot(test?args[1]:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NotePilot","Library"));
+        if(test)p.window.ShowInTaskbar=false;
+        p.window.Loaded+=async delegate{
+            await p.Refresh();
+            if(!test)return;
+            try{
+                if(p.state!="Library" || p.Selected==null)throw new Exception(p.state);
+                var n=p.Selected;
+                p.semester.SelectedItem=n.semester; p.subject.SelectedItem=n.subject; p.search.Text=n.title;
+                if(p.Selected==null)throw new Exception("Filter");
+                string file=await p.Fetch(n);
+                File.WriteAllText(Path.Combine(p.dir,"test.txt"),p.catalog.Count+" notes, PDF bytes "+new FileInfo(file).Length);
+                app.Shutdown(0);
+            }catch(Exception e){File.WriteAllText(Path.Combine(p.dir,"test.txt"),e.ToString());app.Shutdown(1);}
+        };
+        if(test){p.window.Left=-5000;p.window.WindowStartupLocation=WindowStartupLocation.Manual;}
+        return app.Run(p.window);
+    }
+}
