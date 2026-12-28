@@ -22,6 +22,7 @@ public class Account extends Screen {
     LinearLayout content;
     String pendingView = "dashboard";
     boolean busy;
+    GoogleLogin google;
     static final int PICK_PDF = 4041;
     android.net.Uri pickedPdfUri;
     String pickedPdfName;
@@ -233,6 +234,8 @@ public class Account extends Screen {
         add(tabs, button("Sign in", !signup, v -> showAuth(false)), 1);
         add(tabs, button("Create account", signup, v -> showAuth(true)), 1);
         add(card, tabs, 0);
+        add(card, google.signInButton(), 0);
+        add(card, google.windowsButton(), 0);
 
         EditText name = signup ? input("Full name", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME, false) : null;
         if (signup) {
@@ -333,6 +336,7 @@ public class Account extends Screen {
         }
         topBar("Dashboard", "Sign out", v -> {
             saveSession(this, null);
+            google.clear();
             showAuth(false);
         });
 
@@ -347,6 +351,7 @@ public class Account extends Screen {
         add(actions, button("Upload notes", true, v -> showNoteForm(null)), 1);
         add(actions, button("Refresh", false, v -> showDashboard()), 1);
         add(profile, actions, 0);
+        add(profile, google.windowsButton(), 0);
         add(content, profile, 0);
 
         TextView stUploads = text("…", 22, true);
@@ -725,8 +730,14 @@ public class Account extends Screen {
         }
     }
 
+    @Override protected void onDestroy() {
+        if (google != null) google.close();
+        super.onDestroy();
+    }
+
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
+        google = new GoogleLogin(this);
         pendingView = getIntent().getStringExtra("view");
         if (pendingView == null) pendingView = "dashboard";
         LinearLayout root = screen();

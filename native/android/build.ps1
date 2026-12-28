@@ -1,29 +1,33 @@
-param([string]$Output,[string]$Sdk="$env:LOCALAPPDATA\Android\Sdk",[string]$Jdk=$env:JAVA_HOME)
+param([string]$Output,[string]$Sdk="$env:LOCALAPPDATA\Android\Sdk",[string]$Jdk=$env:JAVA_HOME,[string]$Gradle="")
 $ErrorActionPreference="Stop"
 $dest=(New-Item -ItemType Directory -Force $Output).FullName
 $build=(New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("pilot-"+[guid]::NewGuid()))).FullName
 $bt="$Sdk\build-tools\36.0.0"
-$platform="$Sdk\platforms\android-36\android.jar"
+if(!$Gradle){
+    $cached=Get-ChildItem "$env:USERPROFILE\.gradle\wrapper\dists\gradle-9.3.1-bin" -Recurse -Filter gradle.bat -ErrorAction SilentlyContinue | Select-Object -First 1
+    $Gradle=if($cached){$cached.FullName}else{"gradle.bat"}
+}
+$env:ANDROID_HOME=$Sdk
+$env:JAVA_HOME=$Jdk
 function Invoke-BuildStep($tool){
     & $tool @args
     if($LASTEXITCODE){throw "Build failed at $tool"}
 }
 Push-Location $build
 try{
-    New-Item -ItemType Directory res\drawable-nodpi,gen,classes | Out-Null
-    Copy-Item "$PSScriptRoot\..\..\assets\app-192.png" res\drawable-nodpi\icon.png
-    Copy-Item "$PSScriptRoot\..\..\assets\study-background.png" res\drawable-nodpi\study.png
-    Copy-Item "$PSScriptRoot\..\..\assets\study-background-dark.png" res\drawable-nodpi\night.png
-    Invoke-BuildStep "$bt\aapt2.exe" compile --dir res -o res.zip
-    Invoke-BuildStep "$bt\aapt2.exe" link -I $platform --manifest "$PSScriptRoot\AndroidManifest.xml" -o base.apk --java gen res.zip
-    $src=(Get-ChildItem $PSScriptRoot,gen -Recurse -Filter *.java).FullName
-    Invoke-BuildStep "$Jdk\bin\javac.exe" -encoding UTF-8 --release 8 -classpath $platform -d classes @src
-    Invoke-BuildStep "$Jdk\bin\jar.exe" cf classes.jar -C classes .
-    Invoke-BuildStep "$Jdk\bin\java.exe" -cp "$bt\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib $platform --output . classes.jar
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip=[IO.Compression.ZipFile]::Open("$build\base.apk","Update")
-    try{[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,"$build\classes.dex","classes.dex")|Out-Null}finally{$zip.Dispose()}
-    Invoke-BuildStep "$bt\zipalign.exe" -f 4 base.apk aligned.apk
+    $res="src\main\res\drawable-nodpi"
+    New-Item -ItemType Directory $res,src\main\java | Out-Null
+    Copy-Item "$PSScriptRoot\*.gradle" .
+    Copy-Item "$PSScriptRoot\*.java" src\main\java
+    Copy-Item "$PSScriptRoot\AndroidManifest.xml" src\main
+    Copy-Item "$PSScriptRoot\..\..\assets\app-192.png" "$res\icon.png"
+    Copy-Item "$PSScriptRoot\..\..\assets\google-g.png" "$res\google_g.png"
+    Copy-Item "$PSScriptRoot\..\..\assets\study-background.png" "$res\study.png"
+    Copy-Item "$PSScriptRoot\..\..\assets\study-background-dark.png" "$res\night.png"
+    Invoke-BuildStep $Gradle --max-workers=3 --console=plain "-Pandroid.useAndroidX=true" assembleRelease
+    $apk=Get-ChildItem "build\outputs\apk\release\*-unsigned.apk"
+    if($apk.Count -ne 1){throw "Expected one unsigned release APK"}
+    Copy-Item $apk.FullName aligned.apk
     $keys=(New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\NotePilotBuild").FullName
     $key="$keys\NotePilot-release.p12"
     $pass="$keys\release.dpapi"

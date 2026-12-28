@@ -7,12 +7,17 @@ enabled = true
 
 [durable_objects]
 bindings = [
-  { name = "PDF_STORE", class_name = "PdfStore" }
+  { name = "PDF_STORE", class_name = "PdfStore" },
+  { name = "GOOGLE_PAIR", class_name = "GooglePair" }
 ]
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PdfStore"]
+
+[[migrations]]
+tag = "v2-google-pair"
+new_sqlite_classes = ["GooglePair"]
 
 # Non-sensitive environment variables
 [vars]

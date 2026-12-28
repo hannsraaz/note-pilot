@@ -227,8 +227,10 @@ partial class Pilot {
     }
 
     void CloseAccount(){
+        CancelApproval();
         if(accountOverlay==null || accountOverlay.Visibility!=Visibility.Visible)return;
         accountOverlay.Visibility=Visibility.Collapsed;
+        accountBody.Children.Clear();
         UI<Glass>("Toolbar").IsEnabled=true;
         page.IsEnabled=true;
     }
@@ -315,6 +317,7 @@ partial class Pilot {
     }
 
     void RenderAuth(bool isSignup){
+        CancelApproval();
         ((ScrollViewer)((Glass)accountOverlay.Children[0]).Child).ScrollToTop();
         accountBody.Children.Clear();
         accountBody.MinWidth=400;
@@ -333,6 +336,7 @@ partial class Pilot {
         signUpTab.Click+=delegate{RenderAuth(true);};
         tabs.Children.Add(signInTab);tabs.Children.Add(signUpTab);
         accountBody.Children.Add(tabs);
+        accountBody.Children.Add(GoogleButton());
 
         TextBox nameBox=null;
         if(isSignup){
@@ -384,10 +388,7 @@ partial class Pilot {
                 SessionData result;
                 if(isSignup)result=await ApiAsync<SessionData>("POST","/api/auth/register",new{name,email,password});
                 else result=await ApiAsync<SessionData>("POST","/api/auth/login",new{email,password});
-                SaveSession(result);
-                marks.Clear();
-                if(pendingView=="upload")await SyncMarks(result.user);
-                if(pendingView=="upload")RenderUpload();else RenderDashboard();
+                await AcceptLogin(result);
             }catch(Exception e){
                 statusText.Text=e.Message.Contains("EMAIL_EXISTS")?"This email already has an account. Sign in instead.":
                     e.Message.Contains("INVALID_")||e.Message.Contains("EMAIL_NOT_FOUND")?"Check your email and password.":

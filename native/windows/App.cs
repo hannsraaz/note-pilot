@@ -234,6 +234,13 @@ partial class Pilot {
                 p.Close();
                 p.OpenAccount("dashboard");
                 p.Preview("Windows-Login");
+                var pending=p.BeginApproval();
+                var displayed=p.accountBody.Children.OfType<TextBlock>().First();
+                for(int i=0;i<100 && displayed.Text=="Getting code…";i++)await Task.Delay(150);
+                if(!Regex.IsMatch(displayed.Text,"^[A-HJ-NP-Z2-9]{5}  [A-HJ-NP-Z2-9]{5}$"))
+                    throw new Exception("Windows approval did not receive a code");
+                p.CancelApproval();
+                await pending;
                 p.RenderUpload();
                 p.Preview("Windows-Upload");
                 p.CloseAccount();

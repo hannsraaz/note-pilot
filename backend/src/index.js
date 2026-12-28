@@ -8,7 +8,8 @@ import { getCorsHeaders, handleOptions, jsonResponse } from "./cors.js";
 import { PdfStore, MAX_PDF_BYTES, isPdfHeader, sanitizeFileName } from "./pdf-store.js";
 import { checkRateLimit } from "./ratelimit.js";
 
-export { PdfStore };
+import { pair, GooglePair } from "./pairing.js";
+export { PdfStore, GooglePair };
 import {
   addComment,
   createNote,
@@ -132,6 +133,9 @@ export default {
       // ----------------------------------------------------
       // Auth Routes
       // ----------------------------------------------------
+      const pairing = path.match(/^\/api\/auth\/windows\/(start|challenge|approve|poll|cancel)$/);
+      if (pairing && method === "POST") return await pair(request, env, pairing[1]);
+
       if (path === "/api/auth/register" && method === "POST") {
         const body = await parseBody(request);
         const email = String(body.email || "").trim();
