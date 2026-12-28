@@ -57,10 +57,18 @@ export function initNavigation(user, onLogout) {
           <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
           <span>NotePilot</span>
         </a>
-        <nav class="np-nav" aria-label="Main">${links("np-nav-link")}</nav>
+        <nav class="np-nav" aria-label="Main">
+          ${links("np-nav-link")}
+          <button type="button" class="np-nav-link" data-download aria-haspopup="dialog">Download</button>
+        </nav>
       </div>
       <div class="np-topbar-right">
         <button type="button" class="branch-switch" data-branch-switch aria-haspopup="dialog"></button>
+        <button type="button" class="np-icon-btn mobile-download" data-download aria-label="Download NotePilot" aria-haspopup="dialog">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+          </svg>
+        </button>
         <button class="np-search-trigger" type="button" id="searchTrigger" aria-label="Search notes" aria-haspopup="dialog">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <span>Search notes...</span>
@@ -83,6 +91,23 @@ export function initNavigation(user, onLogout) {
     </div>
   `;
   document.body.insertAdjacentHTML("beforeend", `
+  <dialog id="downloads" class="glass" data-refract aria-labelledby="downloadTitle">
+    <div class="download-heading">
+      <h2 id="downloadTitle">Get NotePilot</h2>
+      <button type="button" class="np-icon-btn" aria-label="Close downloads" data-close-download>×</button>
+    </div>
+    <section class="download-windows">
+      <h3>Windows</h3>
+      <p>Open NotePilot in its own Edge or Chrome window. The installer is unsigned, so Windows may show a warning.</p>
+      <a class="button button-primary" href="./downloads/NotePilot-Setup.exe" download="NotePilot-Setup.exe">Download for Windows</a>
+    </section>
+    <section class="download-android">
+      <h3>Android</h3>
+      <img src="./assets/install-android.png" width="120" height="120" alt="Scan to open NotePilot on your Android phone" loading="lazy">
+      <p id="installHelp" role="status">Scan this code with your phone. In Chrome, open the menu and choose Add to Home screen, then Install.</p>
+      <button class="button button-primary hidden" id="installApp" type="button">Install on Android</button>
+    </section>
+  </dialog>
   <dialog class="glass" data-refract id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
     <button class="np-icon-btn branch-close" aria-label="Close branch picker" type="button">×</button>
     <h2 id="branchTitle">Which branch are you looking for?</h2>
@@ -114,7 +139,7 @@ export function initNavigation(user, onLogout) {
     <nav aria-label="Mobile">
       ${links("np-mobile-nav-link")}
       <button type="button" class="np-mobile-nav-link" data-branch-switch aria-haspopup="dialog"></button>
-      <button class="np-mobile-nav-link hidden" id="installApp" type="button">Install NotePilot</button>
+      <button class="np-mobile-nav-link" data-download type="button" aria-haspopup="dialog">Download</button>
       <a class="np-mobile-nav-link" href="./login.html" id="mobileAuthLink">Sign in</a>
       <button class="np-mobile-nav-link hidden" type="button" id="mobileSignOut">Sign out</button>
     </nav>
@@ -124,7 +149,8 @@ export function initNavigation(user, onLogout) {
   window.addEventListener("hashchange", syncCurrentPage);
   updateAuthShell(user);
   initTheme();
-  initInstall(document.getElementById("installApp"));
+  const downloads = document.getElementById("downloads");
+  initInstall(downloads);
   const theme = header.querySelector("[data-theme-toggle]");
   theme.addEventListener("click", event => toggleTheme(event, theme));
   document.getElementById("mobileSignOut").addEventListener("click", onLogout);
@@ -170,7 +196,7 @@ export function initNavigation(user, onLogout) {
   window.matchMedia("(min-width: 981px)").addEventListener("change", event => {
     if (event.matches) drawer.close();
   });
-  for (const dialog of [drawer, search]) {
+  for (const dialog of [drawer, search, downloads]) {
     dialog.addEventListener("click", event => {
       const box = dialog.getBoundingClientRect();
       if (event.clientX < box.left || event.clientX > box.right ||
@@ -179,7 +205,7 @@ export function initNavigation(user, onLogout) {
   }
   document.getElementById("searchTrigger").onclick = () => search.showModal();
   document.addEventListener("keydown", event => {
-    if (!picker.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    if (!picker.open && !downloads.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       drawer.close();
       search.showModal();

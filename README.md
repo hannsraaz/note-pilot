@@ -15,12 +15,12 @@ Each PDF can be up to **25 MB**. Uploads go to Google Drive, where **anyone with
 
 ## Install NotePilot
 
-- **Android** — Open [NotePilot](https://hannsraaz.github.io/note-pilot/) in a regular Chrome tab. Choose **Install NotePilot** in the mobile menu when available, or use Chrome's **Add to Home screen → Install**.
-- **Windows** — Run `NotePilot-Setup.exe` to add Start menu and desktop shortcuts for the current user. The shortcuts launch the live site in its own Edge or Chrome window. Remove them through Windows Settings → Apps → Installed apps.
+- **Android** — Open [NotePilot](https://hannsraaz.github.io/note-pilot/) in a regular Chrome tab. Choose **Download → Install on Android** when available, or use Chrome's **Add to Home screen → Install**.
+- **Windows** — Choose **Download → Download for Windows** on the website, then run [`NotePilot-Setup.exe`](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe) to add Start menu and desktop shortcuts for the current user. The shortcuts launch the live site in its own Edge or Chrome window. Remove them through Windows Settings → Apps → Installed apps.
 
 Both versions need an internet connection to access notes. The service worker shows a retry page when a navigation fails offline. It does not save private pages or PDFs for offline use.
 
-To build the Windows installer, install NSIS 3 and run `makensis windows/installer.nsi` from the repository root. The unsigned installer is written to `windows/NotePilot-Setup.exe`. The [installer source](windows/installer.nsi) targets the live GitHub Pages URL.
+To build the Windows installer, install NSIS 3 and run `makensis windows/installer.nsi` from the repository root. The unsigned installer is written to `windows/NotePilot-Setup.exe`. After testing a new build, copy it into `downloads/` for publication. The [installer source](windows/installer.nsi) targets the live GitHub Pages URL.
 
 ## Run the frontend locally
 
