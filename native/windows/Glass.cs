@@ -9,6 +9,7 @@ namespace NotePilot {
     // ring pass for the refracted rim, with shared frozen pens/brushes and no
     // global LayoutUpdated churn.
     public class Glass : Border {
+        static readonly System.Collections.Generic.HashSet<Glass> live=new System.Collections.Generic.HashSet<Glass>();
         static BitmapSource paper;
         static FrameworkElement stage;
         static bool dark;
@@ -68,26 +69,28 @@ namespace NotePilot {
             Redraw(host,true);
         }
 
-        public static void Redraw(DependencyObject root){Redraw(root,false);}
+        public static void Redraw(Visual root){Redraw(root,false);}
 
-        public static void Redraw(DependencyObject root,bool force){
-            if(root==null)return;
-            var g=root as Glass;
-            if(g!=null && g.IsVisible && stage!=null && stage.IsAncestorOf(g)){
+        public static void Redraw(Visual root,bool force){
+            if(root==null || stage==null)return;
+            foreach(var g in live){
+                if(!g.IsVisible || !root.IsAncestorOf(g) || !stage.IsAncestorOf(g))continue;
                 Point p=g.TranslatePoint(new Point(),stage);
-                double h=g.ActualHeight;
-                bool visible=!(p.Y+h<-20 || p.Y>stage.ActualHeight+20);
-                if(visible && (force || Math.Abs(p.X-g.last.X)>=1.0 || Math.Abs(p.Y-g.last.Y)>=1.0)){
+                if(p.Y+g.ActualHeight<-20 || p.Y>stage.ActualHeight+20){
+                    g.last=new Point(double.NaN,double.NaN);
+                    continue;
+                }
+                if(force || double.IsNaN(g.last.X) || Math.Abs(p.X-g.last.X)>=1 || Math.Abs(p.Y-g.last.Y)>=1){
                     g.last=p;
                     g.InvalidateVisual();
                 }
             }
-            int count=VisualTreeHelper.GetChildrenCount(root);
-            for(int i=0;i<count;i++)Redraw(VisualTreeHelper.GetChild(root,i),force);
         }
 
         public Glass(){
+            Unloaded+=delegate{live.Remove(this);};
             Loaded+=delegate{
+                live.Add(this);
                 if(stage!=null && stage.IsAncestorOf(this)){
                     last=TranslatePoint(new Point(),stage);
                     InvalidateVisual();
@@ -109,7 +112,9 @@ namespace NotePilot {
                 Rect inner=box; inner.Inflate(-rim,-rim);
                 double innerR=Math.Max(0,r-rim);
 
-                Rect srcBody=new Rect(p.X,p.Y,box.Width,box.Height);
+                // The stage stretches the previous wallpaper during a resize.
+                double sx=paper.Width/stage.ActualWidth, sy=paper.Height/stage.ActualHeight;
+                Rect srcBody=new Rect(p.X*sx,p.Y*sy,box.Width*sx,box.Height*sy);
                 var bodyBrush=new ImageBrush(paper){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=srcBody};
                 bodyBrush.Freeze();
                 dc.DrawRoundedRectangle(bodyBrush,null,box,r,r);
@@ -118,6 +123,7 @@ namespace NotePilot {
                 if(inner.Width>2 && inner.Height>2){
                     double offset=Math.Min(8.0,Math.Min(w,h)*.18);
                     Rect srcRim=box; srcRim.Offset(p.X,p.Y); srcRim.Inflate(-offset,-offset);
+                    srcRim.Scale(sx,sy);
                     if(srcRim.Width>0 && srcRim.Height>0){
                         var ring=new GeometryGroup{FillRule=FillRule.EvenOdd};
                         ring.Children.Add(new RectangleGeometry(box,r,r));

@@ -32,7 +32,7 @@ public class Batch {
 }
 partial class Pilot {
     readonly Window window;
-    readonly ItemsControl list;
+    readonly Canvas list;
     readonly ComboBox branch,semester,subject;
     readonly CheckBox saved;
     readonly TextBox search;
@@ -69,7 +69,7 @@ partial class Pilot {
         Directory.CreateDirectory(dir);
         using(var stream=Resource("Main.xaml")) window=(Window)XamlReader.Load(stream);
         window.Icon=Picture("logo");
-        list=UI<ItemsControl>("Notes"); saved=UI<CheckBox>("Saved"); search=UI<TextBox>("Search");
+        list=UI<Canvas>("Notes"); saved=UI<CheckBox>("Saved"); search=UI<TextBox>("Search");
         semester=UI<ComboBox>("Semester"); subject=UI<ComboBox>("Subject"); branch=UI<ComboBox>("Branch");
         branch.ItemsSource=new[]{"All branches","IT","CSE","ECE","ME"};
         semester.ItemsSource=new[]{"All semesters"}.Concat(Enumerable.Range(1,8).Select(i=>"Semester "+i));
@@ -146,7 +146,8 @@ partial class Pilot {
             && (category.SelectedIndex==0||n.category==(string)category.SelectedItem)
             && (saved.IsChecked!=true || marks.Contains(n.id))
             && (n.title+" "+n.Summary+" "+n.description+" "+n.category).IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0).ToList();
-        list.ItemsSource=results;
+        filteredNotes=results;
+        UpdateCards();
         if(UI<Grid>("Overlay").Visibility!=Visibility.Visible)Selected=results.FirstOrDefault(n=>old!=null && n.id==old.id)??results.FirstOrDefault();
         Label("Status").Text=state+"   ·   "+(results.Count==0?"No matching notes":results.Count==1?"1 note":results.Count+" notes");
         filtering=false; Details();
@@ -226,7 +227,9 @@ partial class Pilot {
             try{
                 if(p.state!="Library" || p.Selected==null)throw new Exception(p.state);
                 p.Preview("Windows-Light");p.Theme(true);p.Preview("Windows-Dark");
-                p.Go("Library");p.Preview("Windows-Library");
+                p.Go("Library");
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                p.Preview("Windows-Library");
                 var n=p.Selected;
                 ((NoteAction)p.window.Tag).Execute(n);
                 if(p.UI<Grid>("Overlay").Visibility!=Visibility.Visible || p.Label("Heading").Text!=n.title)
@@ -245,6 +248,14 @@ partial class Pilot {
                 p.Preview("Windows-Upload");
                 p.CloseAccount();
                 p.window.Width=840;p.window.UpdateLayout();
+                p.page.ScrollToEnd();p.window.UpdateLayout();
+                var last=p.list.Children.OfType<ContentPresenter>().Single(c=>c.IsVisible && c.Content==p.filteredNotes.Last());
+                double top=last.TranslatePoint(new Point(),p.page).Y;
+                if(top<0 || top+last.ActualHeight>p.page.ActualHeight+1)throw new Exception("Last card outside viewport");
+                p.search.Text=Guid.NewGuid().ToString();p.window.UpdateLayout();
+                if(p.list.Height!=0 || p.list.Children.OfType<ContentPresenter>().Any(c=>c.IsVisible))
+                    throw new Exception("Stale search results");
+                p.search.Clear();
                 p.page.ScrollToTop();p.window.UpdateLayout();
                 if(p.Btn("Account").ActualWidth<40)throw new Exception("Narrow toolbar");
                 p.semester.SelectedItem=n.semester; p.subject.SelectedItem=n.subject; p.search.Text=n.title;

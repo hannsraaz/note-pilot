@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Windows.Threading;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
@@ -53,8 +55,15 @@ partial class Pilot {
             if(e.Key==Key.Escape){Close();CloseAccount();}
             if(e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control){Close();CloseAccount();Go("Library");search.Focus();e.Handled=true;}
         };
-        stage.SizeChanged+=delegate{Layout();};
-        page.ScrollChanged+=delegate{Glass.Redraw(page);};
+        repaint.Tick+=delegate{PaintWallpaper();};
+        stage.SizeChanged+=delegate{
+            Layout();
+            repaint.Stop();
+            if(stage.Background==null) PaintWallpaper();
+            else repaint.Start();
+        };
+        list.SizeChanged+=delegate{UpdateCards();};
+        page.ScrollChanged+=delegate{UpdateCards();Glass.Redraw(page);};
         Btn("Theme").Click+=delegate{
             Theme(!dark);
             try{Store("dark.json",dark);}catch(IOException){}
@@ -69,13 +78,68 @@ partial class Pilot {
             new[]{"#1E293B","#5B759E","#435572","#45F9FCFF","#5DEBF4FF","#F8F9FC"};
         for(int i=0;i<names.Length;i++)window.Resources[names[i]]=new BrushConverter().ConvertFromString(palette[i]);
         Layout();
+        PaintWallpaper();
+    }
+    readonly DispatcherTimer repaint=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(120)};
+    void PaintWallpaper(){
+        repaint.Stop();
+        Glass.Paint(stage,dark?night:light,dark);
     }
     void Layout(){
-        Glass.Paint(stage,dark?night:light,dark);
         UI<UniformGrid>("Tiles").Columns=stage.ActualWidth<1100?4:8;
-        list.Tag=stage.ActualWidth<1060?2:3;
+        UpdateCards();
         Btn("Find").Content=stage.ActualWidth<1020?"⌕":"⌕  Search notes...    Ctrl K";
         Btn("Downloads").Visibility=stage.ActualWidth<940?Visibility.Collapsed:Visibility.Visible;
+    }
+    // Keep the full scroll range, but reuse one viewport of cards plus buffer
+    // rows. A circular pool lets overlapping rows keep their bindings on scroll.
+    const double CardHeight=280;
+    List<Note> filteredNotes=new List<Note>();
+    List<Note> displayedNotes;
+    int firstCard, poolSize;
+    double cardWidth;
+    void UpdateCards(){
+        int columns=stage.ActualWidth<1060?2:3;
+        int rows=(filteredNotes.Count+columns-1)/columns;
+        list.Height=rows*CardHeight;
+        if(list.ActualWidth<=0 || page.ViewportHeight<=0)return;
+        double y=list.TranslatePoint(new Point(),page).Y;
+        int capacity=(int)Math.Ceiling(page.ViewportHeight/CardHeight)+3;
+        int first=Math.Max(0,Math.Min(rows-capacity,(int)Math.Floor(-y/CardHeight)-1));
+        int slots=capacity*columns;
+        int start=first*columns;
+        double width=list.ActualWidth/columns;
+        if(displayedNotes==filteredNotes && firstCard==start && poolSize==slots && cardWidth==width)return;
+        displayedNotes=filteredNotes;
+        firstCard=start;
+        poolSize=slots;
+        cardWidth=width;
+
+        int end=Math.Min(start+slots,filteredNotes.Count);
+        while(list.Children.Count<Math.Min(slots,filteredNotes.Count)){
+            list.Children.Add(new ContentPresenter{
+                ContentTemplate=(DataTemplate)list.Resources["NoteCard"],Height=CardHeight
+            });
+        }
+        for(int offset=0;offset<list.Children.Count;offset++){
+            int index=start+offset;
+            int slot=offset>=slots ? offset : index%slots;
+            var card=(ContentPresenter)list.Children[slot];
+            if(index>=end){
+                card.Visibility=Visibility.Collapsed;
+                continue;
+            }
+            card.Visibility=Visibility.Visible;
+            if(card.Content!=filteredNotes[index]){
+                if(card.IsKeyboardFocusWithin)page.Focus();
+                card.Content=filteredNotes[index];
+            }
+            KeyboardNavigation.SetTabNavigation(card,KeyboardNavigationMode.Local);
+            KeyboardNavigation.SetTabIndex(card,index);
+            card.Width=width;
+            Canvas.SetLeft(card,(index%columns)*width);
+            Canvas.SetTop(card,(index/columns)*CardHeight);
+        }
     }
     void Web(string route){System.Diagnostics.Process.Start("https://hannsraaz.github.io/note-pilot/"+route);}
     void Go(string name){
@@ -83,8 +147,12 @@ partial class Pilot {
         page.ScrollToVerticalOffset(page.VerticalOffset+UI<FrameworkElement>(name).TranslatePoint(new Point(),page).Y-96);
     }
     void Choose(int i){
-        subject.SelectedIndex=0;category.SelectedIndex=0;search.Clear();saved.IsChecked=false;
-        semester.SelectedIndex=i;Filter(true);Go("Library");
+        filtering=true;
+        try{
+            subject.SelectedIndex=0;category.SelectedIndex=0;search.Clear();saved.IsChecked=false;
+            semester.SelectedIndex=i;
+        }finally{filtering=false;}
+        Filter(true);Go("Library");
         if(i!=0 && subject.Items.Count>1)subject.IsDropDownOpen=true;
     }
     bool InBranch(Note n){return branch.SelectedIndex==0||(n.branches!=null&&n.branches.Contains((string)branch.SelectedItem));}

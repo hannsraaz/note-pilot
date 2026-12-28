@@ -89,9 +89,9 @@
      <CheckBox Name="Saved" Foreground="{DynamicResource Ink}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Saved only"/>
      <TextBlock Name="Status" VerticalAlignment="Center"/>
     </DockPanel>
-    <ItemsControl Name="Notes" Margin="-7,0">
-     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding Tag,RelativeSource={RelativeSource AncestorType=ItemsControl}}"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-     <ItemsControl.ItemTemplate><DataTemplate>
+    <Canvas Name="Notes" Margin="-7,0">
+     <Canvas.Resources>
+     <DataTemplate x:Key="NoteCard">
       <g:Glass Style="{StaticResource {x:Type g:Glass}}" Margin="7" Padding="18">
        <StackPanel>
         <Grid>
@@ -108,8 +108,9 @@
         </StackPanel>
        </StackPanel>
       </g:Glass>
-     </DataTemplate></ItemsControl.ItemTemplate>
-    </ItemsControl>
+     </DataTemplate>
+     </Canvas.Resources>
+    </Canvas>
    </StackPanel>
   </ScrollViewer>
   <g:Glass Style="{StaticResource {x:Type g:Glass}}" Name="Toolbar" VerticalAlignment="Top" CornerRadius="26" Margin="28,12" Padding="12,10" MaxWidth="1220">
