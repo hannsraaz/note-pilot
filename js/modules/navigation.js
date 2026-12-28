@@ -98,14 +98,14 @@ export function initNavigation(user, onLogout) {
     </div>
     <section class="download-windows">
       <h3>Windows</h3>
-      <p>Browse notes and open PDFs in your default reader. Windows may warn you because the installer is unsigned.</p>
-      <a class="button button-primary" href="./downloads/NotePilot-Setup.exe?v=2.2.0" download="NotePilot-Setup.exe">Download for Windows</a>
+      <p>Sign in with email or approve Google sign-in in the Android app. Windows may warn you because the installer is unsigned.</p>
+      <a class="button button-primary" href="./downloads/NotePilot-Setup.exe?v=2.3.0" download="NotePilot-Setup.exe">Download for Windows</a>
     </section>
     <section class="download-android">
       <h3>Android 8.0+</h3>
-      <img src="./assets/android-apk.png?v=1.2" width="120" height="120" alt="Scan to download the Android APK" loading="lazy">
-      <p>Read PDFs in the app, even offline after opening them once. Open the APK to install.</p>
-      <a class="button button-primary" href="./downloads/NotePilot-Android.apk?v=1.2" download="NotePilot-Android.apk">Download Android APK</a>
+      <img src="./assets/android-apk.png?v=1.3" width="120" height="120" alt="Scan to download the Android APK" loading="lazy">
+      <p>Open the APK to install. Sign in with Google or email and reopen PDFs offline.</p>
+      <a class="button button-primary" href="./downloads/NotePilot-Android.apk?v=1.3" download="NotePilot-Android.apk">Download Android APK</a>
     </section>
   </dialog>
   <dialog class="glass" data-refract id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
