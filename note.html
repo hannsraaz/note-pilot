@@ -13,6 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/glass.css">
+  <link rel="stylesheet" href="./css/motion.css">
   <script type="module" src="./js/modules/glass.js"></script>
   <script src="./js/env.js"></script>
 </head>
@@ -28,7 +29,13 @@
         <div id="noteTags" class="tag-row"></div>
       </div>
       <div class="note-hero-actions">
-        <button id="likeButton" class="button button-secondary" type="button">Like</button>
+        <button id="likeButton" class="button button-secondary" type="button" aria-pressed="false">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+            <path d="M12 21C10 19 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-8 11-10 13Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path class="heart-fill" d="M12 21C10 19 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-8 11-10 13Z" fill="currentColor"/>
+          </svg>
+          <span>Like</span>
+        </button>
         <button id="saveButton" class="button button-secondary" type="button">Bookmark</button>
         <a id="openPdfButton" class="button button-primary" href="#" target="_blank" rel="noopener noreferrer">Open PDF</a>
         <a id="downloadPdfButton" class="button button-ghost" href="#" target="_blank" rel="noopener noreferrer">Download PDF</a>

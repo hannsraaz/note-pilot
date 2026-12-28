@@ -1,10 +1,11 @@
+import { openFrom } from "./motion.js";
+
 export function initInstall(dialog) {
   const android = navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
 
   for (const trigger of document.querySelectorAll("[data-download]")) {
     trigger.addEventListener("click", () => {
-      trigger.closest("dialog")?.close();
-      dialog.showModal();
+      openFrom(dialog, trigger);
     });
   }
   dialog.querySelector("[data-close-download]").onclick = () => dialog.close();

@@ -1,0 +1,80 @@
+/* Motion stays on the controls, leaving the glass layers and ink transition intact. */
+#closeSearch { flex: none; font-size: 1.5rem; }
+#searchTrigger svg { transition: transform .28s ease; }
+#searchTrigger svg > * { transition: opacity .18s ease; }
+#searchTrigger path, #searchTrigger[aria-expanded=true] :is(circle,line) { opacity: 0; }
+#searchTrigger[aria-expanded=true] path { opacity: 1; }
+#searchTrigger[aria-expanded=true] svg { transform: rotate(-90deg) scale(1.15); }
+
+.gliding-pill {
+  pointer-events: none;
+  position: absolute;
+  inset: 4px auto 4px 0;
+  background: var(--periwinkle);
+  box-shadow: 0 1px 5px var(--line), inset 0 1px var(--glint);
+  border-radius: inherit;
+  transition: transform .38s cubic-bezier(.22,.9,.26,1.1), width .3s ease;
+}
+.gliding-pill ~ button { position: relative; }
+:is(.segments,.auth-tabs) .gliding-pill ~ button[aria-pressed=true] {
+  background: transparent;
+  box-shadow: none;
+}
+
+:is([data-note-action=delete],[data-comment-action=delete]) {
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+button.holding, #uploadForm button[aria-busy=true] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+button.holding::before, #uploadForm button[aria-busy=true]::before {
+  position: absolute;
+  content: "";
+  inset: 0;
+  z-index: -1;
+  background: var(--terracotta);
+  opacity: .42;
+  transform-origin: left;
+  animation: hold-fill .75s linear both;
+}
+@keyframes hold-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+button.holding.armed { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+#uploadForm button[aria-busy=true] {
+  min-width: min(100%, 12rem);
+  border-radius: 99px;
+  transition: min-width .25s ease;
+}
+#uploadForm button[aria-busy=true]::before {
+  animation: none;
+  width: var(--published, 0%);
+  background: var(--sage);
+  transition: width .24s ease-out;
+}
+#dropzone > * { pointer-events: none; }
+#dropzone { transition: transform .23s ease-out, background .2s ease; }
+.np-hero-actions a { transition: translate .46s cubic-bezier(.2,1.75,.4,1), transform .2s, box-shadow .2s; }
+.np-hero-actions a:hover { transition-duration: .14s; }
+.np-hero-actions a:active { scale: .96; }
+
+#likeButton svg { flex: none; transition: transform .45s cubic-bezier(.25,1.9,.55,1); }
+#likeButton .heart-fill {
+  clip-path: polygon(0 120%, 35% 105%, 68% 120%, 100% 105%, 100% 125%, 0 125%);
+  transition: clip-path .45s ease;
+}
+#likeButton[aria-pressed=true] svg { color: var(--terracotta); transform: scale(1.14); }
+#likeButton[aria-pressed=true] .heart-fill {
+  clip-path: polygon(0 -5%, 35% -20%, 68% -5%, 100% -20%, 100% 125%, 0 125%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #searchTrigger svg, #searchTrigger svg > *, .gliding-pill, #likeButton svg, #likeButton .heart-fill,
+  #uploadForm button[aria-busy=true], #uploadForm button[aria-busy=true]::before,
+  #dropzone, .np-hero-actions a { transition: none; }
+  button.holding::before { animation: none; }
+  #searchTrigger[aria-expanded=true] svg, #likeButton[aria-pressed=true] svg { transform: none; }
+  .np-hero-actions a:active { scale: 1; }
+}

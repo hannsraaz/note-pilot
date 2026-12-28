@@ -43,7 +43,7 @@ function uploadActions(note) {
   return [
     { label: "Open", href: `./note.html?id=${note.id}`, variant: "button-secondary" },
     { label: "Edit", action: "edit", noteId: note.id, variant: "button-secondary" },
-    { label: "Delete", action: "delete", noteId: note.id, variant: "button-ghost" }
+    { label: "Hold to delete", action: "delete", noteId: note.id, variant: "button-ghost" }
   ];
 }
 

@@ -36,7 +36,8 @@ let currentNote = null;
 let currentEngagement = { liked: false, saved: false };
 
 function updateEngagementButtons() {
-  likeButton.textContent = currentEngagement.liked ? "Liked" : "Like";
+  likeButton.setAttribute("aria-pressed", String(currentEngagement.liked));
+  likeButton.querySelector("span").textContent = currentEngagement.liked ? "Liked" : "Like";
   saveButton.textContent = currentEngagement.saved ? "Saved" : "Bookmark";
 }
 

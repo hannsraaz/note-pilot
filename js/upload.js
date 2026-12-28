@@ -1,4 +1,4 @@
-import { initShellPage, setLoading, showToast } from "./modules/app.js";
+import { initShellPage, showToast } from "./modules/app.js";
 import { getBranch } from "./modules/constants.js";
 import { createNoteRecord, renderBranchFields } from "./modules/notes.js";
 import { deletePdfFromStorage, uploadPdfToStorage } from "./modules/storage.js";
@@ -31,6 +31,8 @@ function setStorageStatus(title, text) {
 
 function updateProgress(value) {
   progressBar.style.width = `${Math.max(0, Math.min(100, value))}%`;
+  submitButton.style.setProperty("--published", progressBar.style.width);
+  if (uploading && files.length === 1) submitButton.textContent = value < 92 ? `Uploading · ${value}%` : "Publishing…";
   progressText.textContent = `${value}% complete`;
 }
 
@@ -180,18 +182,20 @@ form?.addEventListener("submit", async (event) => {
   let uploadMeta = null;
 
   uploading = true;
-  form.inert = true;
+  // Keep the live status region available while preventing duplicate edits.
+  const locked = form.querySelectorAll(".details, #dropzone, #pdfFile");
+  locked.forEach(element => { element.inert = true; });
+  submitButton.setAttribute("aria-busy", "true");
   try {
     if (files.length > 1) {
       await uploadBatch(details);
       return;
     }
-    setLoading(true, "Uploading PDF to Google Drive...");
     setStorageStatus("Uploading PDF", "Keep this page open while your file uploads.");
     updateProgress(4);
 
     uploadMeta = await uploadPdfToStorage(files[0].file, activeUser, {
-      onProgress: (value) => updateProgress(Math.max(value, 8))
+      onProgress: (value) => updateProgress(Math.max(4, Math.round(value * .9)))
     });
 
     updateProgress(92);
@@ -220,8 +224,9 @@ form?.addEventListener("submit", async (event) => {
     showToast(error.message, "error");
   } finally {
     uploading = false;
-    form.inert = false;
-    if (files.length === 1) setLoading(false);
+    locked.forEach(element => { element.inert = false; });
+    submitButton.removeAttribute("aria-busy");
+    if (files.length === 1) submitButton.textContent = "Publish notes";
   }
 });
 

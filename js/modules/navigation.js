@@ -1,3 +1,4 @@
+import { initMotion, openFrom } from "./motion.js";
 import { initInstall } from "./install.js";
 import { BRANCHES, getBranch, rememberBranch } from "./constants.js";
 import { getInitials } from "./utils.js";
@@ -69,8 +70,8 @@ export function initNavigation(user, onLogout) {
             <path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
           </svg>
         </button>
-        <button class="np-search-trigger" type="button" id="searchTrigger" aria-label="Search notes" aria-haspopup="dialog">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <button class="np-search-trigger" type="button" id="searchTrigger" aria-controls="searchModal" aria-expanded="false" aria-label="Search notes" aria-haspopup="dialog">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><path d="M5 5l14 14M19 5 5 19"/></svg>
           <span>Search notes...</span>
           <kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? "&#8984;K" : "Ctrl K"}</kbd>
         </button>
@@ -122,7 +123,7 @@ export function initNavigation(user, onLogout) {
       <div class="np-search-modal-input-wrap">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input id="cmdkInput" name="q" aria-label="Search notes" autofocus type="search" placeholder="Search notes, subjects, semesters...">
-        <kbd>ESC</kbd>
+        <button type="button" id="closeSearch" class="np-icon-btn" aria-label="Close search">×</button>
       </div>
     </form>
   </dialog>
@@ -149,6 +150,7 @@ export function initNavigation(user, onLogout) {
   window.addEventListener("hashchange", syncCurrentPage);
   updateAuthShell(user);
   initTheme();
+  initMotion();
   const downloads = document.getElementById("downloads");
   initInstall(downloads);
   const theme = header.querySelector("[data-theme-toggle]");
@@ -190,7 +192,8 @@ export function initNavigation(user, onLogout) {
     picker.close();
   });
   if (!getBranch() && document.body.dataset.page === "home" && picker.showModal) picker.showModal();
-  document.getElementById("mobileMenuBtn").onclick = () => drawer.showModal();
+  const menuButton = document.getElementById("mobileMenuBtn");
+  menuButton.onclick = () => openFrom(drawer, menuButton);
   document.getElementById("mobileDrawerClose").onclick = () => drawer.close();
   drawer.querySelector("nav").addEventListener("click", () => drawer.close());
   window.matchMedia("(min-width: 981px)").addEventListener("change", event => {
@@ -203,12 +206,20 @@ export function initNavigation(user, onLogout) {
           event.clientY < box.top || event.clientY > box.bottom) dialog.close();
     });
   }
-  document.getElementById("searchTrigger").onclick = () => search.showModal();
+  const trigger = document.getElementById("searchTrigger");
+  const toggleSearch = () => {
+    if (search.open) return search.close();
+    trigger.setAttribute("aria-expanded", "true");
+    openFrom(search, trigger);
+  };
+  trigger.onclick = toggleSearch;
+  document.getElementById("closeSearch").onclick = () => search.close();
+  search.addEventListener("close", () => trigger.setAttribute("aria-expanded", "false"));
   document.addEventListener("keydown", event => {
     if (!picker.open && !downloads.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       drawer.close();
-      search.showModal();
+      if (!event.repeat) toggleSearch();
     }
   });
   if (document.body.dataset.page === "home") {

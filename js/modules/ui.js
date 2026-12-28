@@ -214,7 +214,7 @@ export function renderComments(container, comments, currentUserId) {
               <p class="muted-copy">${formatDate(comment.createdAt)}</p>
             </div>
           </div>
-          ${comment.userId === currentUserId ? `<button class="button button-ghost" type="button" data-comment-action="delete" data-comment-id="${escapeHtml(comment.id)}">Delete</button>` : ""}
+          ${comment.userId === currentUserId ? `<button class="button button-ghost" type="button" data-comment-action="delete" data-comment-id="${escapeHtml(comment.id)}">Hold to delete</button>` : ""}
         </div>
         <div class="comment-item-body">${escapeHtml(comment.text || "")}</div>
       </article>
