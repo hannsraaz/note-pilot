@@ -15,8 +15,8 @@ Each PDF can be up to **25 MB**. Uploads go to Google Drive, where **anyone with
 
 ## Install NotePilot
 
-- **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Android.apk) and open it to install the native app with a built-in PDF reader.
-- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe?v=2) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
+- **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Android.apk?v=1.1) and open it to install the native app with a built-in PDF reader.
+- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe?v=2.1.0) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
 
 Both apps cache opened PDFs and save bookmarks on the device. Use the website for sign-in, uploads and discussions.
 
