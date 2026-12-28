@@ -13,6 +13,7 @@ try{
     New-Item -ItemType Directory res\drawable-nodpi,gen,classes | Out-Null
     Copy-Item "$PSScriptRoot\..\..\assets\app-192.png" res\drawable-nodpi\icon.png
     Copy-Item "$PSScriptRoot\..\..\assets\study-background.png" res\drawable-nodpi\study.png
+    Copy-Item "$PSScriptRoot\..\..\assets\study-background-dark.png" res\drawable-nodpi\night.png
     Invoke-BuildStep "$bt\aapt2.exe" compile --dir res -o res.zip
     Invoke-BuildStep "$bt\aapt2.exe" link -I $platform --manifest "$PSScriptRoot\AndroidManifest.xml" -o base.apk --java gen res.zip
     $src=(Get-ChildItem $PSScriptRoot,gen -Recurse -Filter *.java).FullName

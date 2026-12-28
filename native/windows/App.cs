@@ -14,6 +14,7 @@ using System.Text.RegularExpressions;
 
 public class Note {
     public string id {get;set;}
+    public string uploaderName {get;set;}
     public string title {get;set;}
     public string description {get;set;}
     public string semester {get;set;}
@@ -27,9 +28,9 @@ public class Batch {
     public Note[] notes;
     public string nextCursor;
 }
-class Pilot {
+partial class Pilot {
     readonly Window window;
-    readonly ListBox list;
+    readonly ItemsControl list;
     readonly ComboBox branch,semester,subject;
     readonly CheckBox saved;
     readonly TextBox search;
@@ -43,7 +44,7 @@ class Pilot {
     T UI<T>(string name) where T:class {return (T)window.FindName(name);}
     Button Btn(string name){return UI<Button>(name);}
     TextBlock Label(string name){return UI<TextBlock>(name);}
-    Note Selected {get{return list.SelectedItem as Note;}}
+    Note Selected;
     static Stream Resource(string name){return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);}
     static BitmapImage Picture(string name){
         using(var s=Resource(name)){
@@ -65,21 +66,20 @@ class Pilot {
         dir=folder;
         Directory.CreateDirectory(dir);
         using(var stream=Resource("Main.xaml")) window=(Window)XamlReader.Load(stream);
-        UI<Image>("Art").Source=Picture("art");
-        UI<Image>("Logo").Source=window.Icon=Picture("logo");
-        list=UI<ListBox>("Notes"); saved=UI<CheckBox>("Saved"); search=UI<TextBox>("Search");
+        window.Icon=Picture("logo");
+        list=UI<ItemsControl>("Notes"); saved=UI<CheckBox>("Saved"); search=UI<TextBox>("Search");
         semester=UI<ComboBox>("Semester"); subject=UI<ComboBox>("Subject"); branch=UI<ComboBox>("Branch");
         branch.ItemsSource=new[]{"All branches","IT","CSE","ECE","ME"};
         semester.ItemsSource=new[]{"All semesters"}.Concat(Enumerable.Range(1,8).Select(i=>"Semester "+i));
         branch.SelectedIndex=semester.SelectedIndex=0;
         catalog=Load("catalog.json",catalog);
         marks=new HashSet<string>(Load("saved.json",new string[0]));
-        branch.SelectionChanged+=delegate{Filter(true);};
+        branch.SelectionChanged+=delegate{Filter(true);Home();};
         semester.SelectionChanged+=delegate{Filter(true);};
         subject.SelectionChanged+=delegate{Filter(false);};
         search.TextChanged+=delegate{Filter(false);};
         saved.Click+=delegate{Filter(false);};
-        list.SelectionChanged+=delegate{Details();};
+        Setup();
         Btn("Refresh").Click+=async delegate{await Refresh();};
         Btn("Bookmark").Click+=delegate{
             var n=Selected;
@@ -108,14 +108,14 @@ class Pilot {
             state="Library";
             Store("catalog.json",catalog);
         }catch(Exception){state=catalog.Count==0?"Couldn’t load notes. Try Refresh":"Showing local library";}
-        Btn("Refresh").IsEnabled=true;
+        Btn("Refresh").IsEnabled=true;Home();
         Filter(true);
     }
     void Filter(bool reset){
         if(filtering)return;
         filtering=true;
         var old=Selected;
-        var group=catalog.Where(n=>(branch.SelectedIndex==0 || (n.branches!=null && n.branches.Contains((string)branch.SelectedItem))) &&
+        var group=catalog.Where(n=>InBranch(n) &&
             (semester.SelectedIndex==0 || n.semester==(string)semester.SelectedItem));
         if(reset){
             var prev=subject.SelectedItem;
@@ -125,16 +125,16 @@ class Pilot {
         }
         Label("Hint").Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
         var results=group.Where(n=>(subject.SelectedIndex==0 || n.subject==(string)subject.SelectedItem)
+            && (category.SelectedIndex==0||n.category==(string)category.SelectedItem)
             && (saved.IsChecked!=true || marks.Contains(n.id))
             && (n.title+" "+n.Summary+" "+n.description+" "+n.category).IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0).ToList();
         list.ItemsSource=results;
-        list.SelectedItem=results.FirstOrDefault(n=>old!=null && n.id==old.id)??results.FirstOrDefault();
+        if(UI<Grid>("Overlay").Visibility!=Visibility.Visible)Selected=results.FirstOrDefault(n=>old!=null && n.id==old.id)??results.FirstOrDefault();
         Label("Status").Text=state+"   ·   "+(results.Count==0?"No matching notes":results.Count==1?"1 note":results.Count+" notes");
         filtering=false; Details();
     }
     void Details(){
         var n=Selected;
-        UI<StackPanel>("Detail").Visibility=n==null?Visibility.Collapsed:Visibility.Visible;
         if(n==null)return;
         Label("Heading").Text=n.title;
         Label("Meta").Text=n.Summary;
@@ -197,7 +197,16 @@ class Pilot {
             if(!test)return;
             try{
                 if(p.state!="Library" || p.Selected==null)throw new Exception(p.state);
+                p.Preview("Windows-Light");p.Theme(true);p.Preview("Windows-Dark");
+                p.Go("Library");p.Preview("Windows-Library");
                 var n=p.Selected;
+                ((NoteAction)p.window.Tag).Execute(n);
+                if(p.UI<Grid>("Overlay").Visibility!=Visibility.Visible || p.Label("Heading").Text!=n.title)
+                    throw new Exception("Note details");
+                p.Close();
+                p.window.Width=840;p.window.UpdateLayout();
+                p.page.ScrollToTop();p.window.UpdateLayout();
+                if(p.Btn("Account").ActualWidth<40)throw new Exception("Narrow toolbar");
                 p.semester.SelectedItem=n.semester; p.subject.SelectedItem=n.subject; p.search.Text=n.title;
                 if(p.Selected==null)throw new Exception("Filter");
                 string file=await p.Fetch(n);
