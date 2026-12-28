@@ -22,6 +22,10 @@ public class Account extends Screen {
     LinearLayout content;
     String pendingView = "dashboard";
     boolean busy;
+    static final int PICK_PDF = 4041;
+    android.net.Uri pickedPdfUri;
+    String pickedPdfName;
+    TextView pickedPdfLabel;
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("account", MODE_PRIVATE);
@@ -82,6 +86,7 @@ public class Account extends Screen {
             int code = conn.getResponseCode();
             if (code >= 200 && code < 300) {
                 JSONObject res = new JSONObject(readStream(conn.getInputStream()));
+                if(!rt.equals(prefs(c).getString("refreshToken","")))return false;
                 SharedPreferences.Editor e = prefs(c).edit();
                 e.putString("token", res.optString("token", ""));
                 if (res.has("refreshToken")) e.putString("refreshToken", res.optString("refreshToken", rt));
@@ -212,6 +217,7 @@ public class Account extends Screen {
 
     void showAuth(boolean signup) {
         content.removeAllViews();
+        ((ScrollView)content.getParent()).scrollTo(0,0);
         topBar(signup ? "Create account" : "Sign in", null, null);
 
         LinearLayout card = stack(true);
@@ -288,15 +294,17 @@ public class Account extends Screen {
                     runOnUiThread(() -> {
                         busy = false;
                         submit.setEnabled(true);
-                        status.setText(e.getMessage());
+                        String error=String.valueOf(e.getMessage());
+                        status.setText(error.contains("EMAIL_EXISTS")?"This email already has an account. Sign in instead.":
+                                error.contains("INVALID_")||error.contains("EMAIL_NOT_FOUND")?"Check your email and password.":
+                                "Could not sign in. Check your connection and try again.");
                     });
                 }
             });
         });
         add(card, submit, 0);
         add(card, status, 0);
-        add(card, notice("Google Sign-In unavailable without a browser",
-                "Google prohibits embedded WebView OAuth (disallowed_useragent) and native Android OAuth requires Google Play Services plus a registered Android OAuth client ID. Use email and password here to stay fully inside the app."), 0);
+
         add(content, card, 0);
     }
 
@@ -316,6 +324,7 @@ public class Account extends Screen {
 
     void showDashboard() {
         content.removeAllViews();
+        ((ScrollView)content.getParent()).scrollTo(0,0);
         SharedPreferences p = prefs(this);
         String uid = p.getString("uid", "");
         if (!isSignedIn(this) || uid.isEmpty()) {
@@ -372,8 +381,8 @@ public class Account extends Screen {
         worker.execute(() -> {
             try {
                 String enc = URLEncoder.encode(uid, "UTF-8");
-                JSONObject uploads = api(this, "GET", "/api/users/" + enc + "/uploads?paginated=true&summary=true&limit=50", null, false);
-                JSONObject saved = api(this, "GET", "/api/users/" + enc + "/saved?paginated=true&summary=true&limit=50", null, true);
+                JSONObject uploads = accountPages(this,"/api/users/" + enc + "/uploads?paginated=true&summary=true&limit=50");
+                JSONObject saved = accountPages(this,"/api/users/" + enc + "/saved?paginated=true&summary=true&limit=50");
                 runOnUiThread(() -> {
                     status.setText("");
                     JSONObject uStats = uploads.optJSONObject("stats");
@@ -387,7 +396,7 @@ public class Account extends Screen {
 
                     uploadsBox.removeAllViews();
                     if (uNotes == null || uNotes.length() == 0) {
-                        TextView empty = text("No uploads yet. Tap Upload notes to share a PDF link.", 13, false);
+                        TextView empty = text("No uploads yet. Tap Upload notes to share a PDF.", 13, false);
                         empty.setTextColor(muted);
                         empty.setPadding(dp(6), dp(4), dp(6), dp(4));
                         add(uploadsBox, empty, 0);
@@ -449,7 +458,7 @@ public class Account extends Screen {
     void confirmDelete(JSONObject n) {
         new AlertDialog.Builder(this, dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
                 .setTitle("Delete note")
-                .setMessage("Delete \"" + n.optString("title") + "\" from NotePilot?\n\nDeleting the PDF file inside Google Drive requires Google Drive OAuth, so remove the file in Drive manually if needed.")
+                .setMessage("Delete \"" + n.optString("title") + "\" from NotePilot?\n\n"+("cloudflare-do".equals(n.optString("storageProvider"))?"The uploaded PDF will also be deleted.":"The original file will remain in Google Drive."))
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete", (d, w) -> worker.execute(() -> {
                     try {
@@ -464,9 +473,92 @@ public class Account extends Screen {
                 })).show();
     }
 
+    static JSONObject uploadPdf(Context c, android.net.Uri uri, String displayName, JSONObject note) throws Exception {
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        try (InputStream in = c.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("Could not open selected PDF.");
+            byte[] chunk = new byte[32768];
+            int n;
+            long total = 0;
+            while ((n = in.read(chunk)) != -1) {
+                total += n;
+                if (total > 25L * 1024L * 1024L) throw new IOException("PDF file exceeds the 25 MB limit.");
+                buf.write(chunk, 0, n);
+            }
+        }
+        byte[] bytes = buf.toByteArray();
+        if (bytes.length < 5 || bytes[0] != 0x25 || bytes[1] != 0x50 || bytes[2] != 0x44 || bytes[3] != 0x46 || bytes[4] != 0x2D) {
+            throw new IOException("Selected file is not a valid PDF.");
+        }
+        String fileName = (displayName == null || displayName.trim().isEmpty()) ? "note.pdf" : displayName.trim();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            String token = prefs(c).getString("token", "");
+            if (token.isEmpty()) throw new IOException("Please sign in first.");
+            HttpURLConnection conn = (HttpURLConnection) new URL(API_BASE + "/api/files").openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(60000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Content-Type", "application/pdf");
+            conn.setRequestProperty("X-File-Name", URLEncoder.encode(fileName, "UTF-8").replace("+", "%20"));
+            String header = android.util.Base64.encodeToString(note.toString().getBytes("UTF-8"), android.util.Base64.NO_WRAP);
+            if(header.length()>16384) throw new IOException("Shorten the note description or tags.");
+            conn.setRequestProperty("X-Note",header);
+            conn.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream out = conn.getOutputStream()) { out.write(bytes); }
+            int code = conn.getResponseCode();
+            if (code == 401 && attempt == 0 && !prefs(c).getString("refreshToken", "").isEmpty()) {
+                conn.disconnect();
+                if (refreshToken(c)) continue;
+                throw new IOException("Session expired. Please sign in again.");
+            }
+            String text = readStream(code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream());
+            conn.disconnect();
+            if (code < 200 || code >= 300) {
+                String msg = "PDF upload failed (HTTP " + code + ").";
+                try {
+                    JSONObject err = new JSONObject(text);
+                    if (err.has("error")) msg = err.getString("error");
+                } catch (Exception ignored) {}
+                throw new IOException(msg);
+            }
+            return new JSONObject(text);
+        }
+        throw new IOException("Session expired. Please sign in again.");
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_PDF && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            pickedPdfUri = data.getData();
+            pickedPdfName = "selected.pdf";
+            try (android.database.Cursor cursor = getContentResolver().query(pickedPdfUri, null, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int nameIdx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if (nameIdx >= 0) pickedPdfName = cursor.getString(nameIdx);
+                }
+            } catch (Exception ignored) {}
+            if (pickedPdfLabel != null) pickedPdfLabel.setText(pickedPdfName);
+        }
+    }
+
+    static JSONObject accountPages(Context context,String path) throws Exception {
+        JSONObject page = api(context,"GET",path,null,true);
+        JSONObject first = page;
+        JSONArray notes = first.getJSONArray("notes");
+        while(page.optBoolean("hasMore")){
+            page = api(context,"GET",path+"&cursor="+URLEncoder.encode(page.getString("nextCursor"),"UTF-8"),null,true);
+            JSONArray batch = page.getJSONArray("notes");
+            for(int i=0;i<batch.length();i++) notes.put(batch.getJSONObject(i));
+        }
+        return first;
+    }
+
     void showNoteForm(JSONObject existing) {
         boolean isEdit = existing != null;
         content.removeAllViews();
+        ((ScrollView)content.getParent()).scrollTo(0,0);
         topBar(isEdit ? "Edit note" : "Upload notes", "Dashboard", v -> showDashboard());
 
         LinearLayout card = stack(true);
@@ -522,16 +614,36 @@ public class Account extends Screen {
         add(card, label("Description"), 0);
         add(card, desc, 0);
 
-        EditText tags = input("unit-1, exam, notes", "", InputType.TYPE_CLASS_TEXT, false);
+        ArrayList<String> initialTags = new ArrayList<>();
+        JSONArray storedTags = isEdit ? existing.optJSONArray("tags") : null;
+        if (storedTags != null) for (int i=0;i<storedTags.length();i++) initialTags.add(storedTags.optString(i));
+        EditText tags = input("unit-1, exam, notes", TextUtils.join(", ",initialTags), InputType.TYPE_CLASS_TEXT, false);
         add(card, label("Tags (comma separated)"), 0);
         add(card, tags, 0);
 
         EditText driveLink = isEdit ? null : input("https://drive.google.com/file/d/...", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, false);
         if (!isEdit) {
-            add(card, label("Public Google Drive PDF link *"), 0);
+            pickedPdfUri = null;
+            pickedPdfName = null;
+            add(card, label("PDF file (up to 25 MB) *"), 0);
+            LinearLayout pickRow = stack(false);
+            Button pickBtn = button("Choose PDF…", false, v -> {
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("application/pdf");
+                startActivityForResult(pick, PICK_PDF);
+            });
+            pickedPdfLabel = text("No PDF selected yet", 13, false);
+            pickedPdfLabel.setTextColor(muted);
+            pickedPdfLabel.setPadding(dp(8), 0, 0, 0);
+            add(pickRow, pickBtn, 0);
+            add(pickRow, pickedPdfLabel, 1);
+            add(card, pickRow, 0);
+
+            add(card, label("Or paste a public Google Drive PDF link"), 0);
             add(card, driveLink, 0);
-            add(card, notice("Direct local PDF upload requires Google Drive OAuth",
-                    "NotePilot stores PDFs in each uploader's Google Drive, and Google Drive OAuth requires a browser consent popup. Upload your PDF to Google Drive with \"Anyone with the link\" enabled, then paste the link above to publish natively."), 0);
+            add(card, notice("Who can see this PDF?",
+                    "Anyone with the link can read and download your PDF. Only share material you have permission to publish."), 0);
         }
 
         TextView status = text("", 13, false);
@@ -553,27 +665,29 @@ public class Account extends Screen {
                 String clean = part.trim();
                 if (!clean.isEmpty()) tg.put(clean);
             }
-            String driveId = isEdit ? null : extractDriveId(driveLink.getText().toString());
-            if (!isEdit && driveId == null) {
-                status.setText("Enter a valid public Google Drive PDF link (or file ID).");
+            String driveId = (isEdit || pickedPdfUri != null) ? null : extractDriveId(driveLink.getText().toString());
+            if (!isEdit && pickedPdfUri == null && driveId == null) {
+                status.setText("Choose a local PDF file or paste a valid public Google Drive PDF link.");
                 return;
             }
             busy = true;
             submit.setEnabled(false);
-            status.setText(isEdit ? "Saving changes…" : "Publishing note…");
+            status.setText(isEdit ? "Saving changes…" : (pickedPdfUri != null ? "Uploading PDF…" : "Publishing note…"));
+            final android.net.Uri uploadUri = pickedPdfUri;
+            final String uploadName = pickedPdfName;
+            final String details = desc.getText().toString().trim();
+            final String sem = selectedSem[0], cat = selectedCat[0];
             worker.execute(() -> {
                 try {
+                    JSONObject note = new JSONObject()
+                            .put("title", t).put("subject", s).put("branches", br)
+                            .put("semester", sem).put("category", cat)
+                            .put("description", details).put("tags", tg);
                     if (isEdit) {
-                        JSONObject payload = new JSONObject()
-                                .put("title", t).put("subject", s).put("branches", br)
-                                .put("semester", selectedSem[0]).put("category", selectedCat[0])
-                                .put("description", desc.getText().toString().trim()).put("tags", tg);
-                        api(this, "PUT", "/api/notes/" + URLEncoder.encode(existing.optString("id"), "UTF-8"), payload, true);
+                        api(this, "PUT", "/api/notes/" + URLEncoder.encode(existing.optString("id"), "UTF-8"), note, true);
+                    } else if (uploadUri != null) {
+                        uploadPdf(this, uploadUri, uploadName, note);
                     } else {
-                        JSONObject note = new JSONObject()
-                                .put("title", t).put("subject", s).put("branches", br)
-                                .put("semester", selectedSem[0]).put("category", selectedCat[0])
-                                .put("description", desc.getText().toString().trim()).put("tags", tg);
                         JSONObject meta = new JSONObject()
                                 .put("storageProvider", "google-drive")
                                 .put("storagePath", driveId)
@@ -603,6 +717,14 @@ public class Account extends Screen {
         add(content, card, 0);
     }
 
+    void refreshGlass(View view){
+        if(view.getBackground() instanceof Glass)view.invalidate();
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++)refreshGlass(group.getChildAt(i));
+        }
+    }
+
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
         pendingView = getIntent().getStringExtra("view");
@@ -613,6 +735,7 @@ public class Account extends Screen {
         content = stack(true);
         content.setPadding(dp(2), dp(2), dp(2), dp(20));
         scroll.addView(content);
+        scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->refreshGlass(content));
         add(root, scroll, 1);
         if (!isSignedIn(this)) showAuth(false);
         else if ("upload".equals(pendingView)) showNoteForm(null);

@@ -97,3 +97,119 @@ test('a complete semester includes older notes across Firestore pages and exclud
   assert.ok(notes.every(note => note.semester === 'Semester 8'));
   assert.equal((await read('semester=Semester+8')).length, 30);
 });
+
+test('native PDF storage validates auth, PDF header, and serves public bytes', async (t) => {
+  const store = new Map();
+  const mockEnv = {
+    ...env,
+    PDF_STORE: {
+      idFromName: name => name,
+      get: name => ({
+        async fetch(url, options) {
+          const path = new URL(url).pathname;
+          if (options.method === 'PUT' && path === '/store') {
+            const bytes = new Uint8Array(options.body);
+            store.set(name, {
+              bytes,
+              fileName: options.headers['X-File-Name'],
+              uploaderId: options.headers['X-Uploader-Id']
+            });
+            return Response.json({ id: name, fileSize: bytes.byteLength }, { status: 201 });
+          }
+          if (options.method === 'GET' && path === '/file') {
+            const item = store.get(name);
+            if (!item) return Response.json({ error: 'Not found' }, { status: 404 });
+            return new Response(item.bytes, {
+              status: 200,
+              headers: { 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff' }
+            });
+          }
+          if (options.method === 'DELETE' && path === '/file') {
+            const item = store.get(name);
+            if (!item) return Response.json({ deleted: false }, { status: 404 });
+            if (item.uploaderId !== options.headers['X-Uploader-Id']) {
+              return Response.json({ error: 'Forbidden' }, { status: 403 });
+            }
+            store.delete(name);
+            return Response.json({ deleted: true }, { status: 200 });
+          }
+          return Response.json({ error: 'Not found' }, { status: 404 });
+        }
+      })
+    }
+  };
+
+  let rejectWrite = false;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const body = JSON.parse(options.body);
+    if (String(url).includes('/documents/notes?')) {
+      if (rejectWrite) return Response.json({error:{message:'Test rejection'}},{status:403});
+      return Response.json({...body, name:'projects/test/databases/(default)/documents/notes/abc'});
+    }
+    if (body.idToken === 'user-a') return Response.json({ users: [{ localId: 'uid-a', email: 'a@test.com' }] });
+    if (body.idToken === 'user-b') return Response.json({ users: [{ localId: 'uid-b', email: 'b@test.com' }] });
+    return Response.json({ error: { message: 'INVALID_ID_TOKEN' } }, { status: 400 });
+  });
+
+  const unauth = await worker.fetch(new Request('https://api.test/api/files', {
+    method: 'POST',
+    body: new TextEncoder().encode('%PDF-1.4\nhello')
+  }), mockEnv, {});
+  assert.equal(unauth.status, 401);
+
+  const badPdf = await worker.fetch(new Request('https://api.test/api/files', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer user-a', 'Content-Type': 'application/pdf' },
+    body: new TextEncoder().encode('not a pdf')
+  }), mockEnv, {});
+  assert.equal(badPdf.status, 400);
+
+  const pdfBytes = new TextEncoder().encode('%PDF-1.4\n%test');
+  const uploaded = await worker.fetch(new Request('https://api.test/api/files', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer user-a', 'Content-Type': 'application/pdf', 'X-File-Name': 'unit-1.pdf' },
+    body: pdfBytes
+  }), mockEnv, {});
+  assert.equal(uploaded.status, 201);
+  const meta = await uploaded.json();
+  assert.equal(meta.storageProvider, 'cloudflare-do');
+  assert.ok(meta.downloadUrl.endsWith('/api/files/' + meta.storagePath));
+
+  const fetched = await worker.fetch(new Request(meta.downloadUrl), mockEnv, {});
+  assert.equal(fetched.status, 200);
+  assert.equal(fetched.headers.get('Content-Type'), 'application/pdf');
+  assert.deepEqual(new Uint8Array(await fetched.arrayBuffer()), pdfBytes);
+
+  const wrongOwner = await worker.fetch(new Request(meta.downloadUrl, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer user-b' }
+  }), mockEnv, {});
+  assert.equal(wrongOwner.status, 403);
+
+  const deleted = await worker.fetch(new Request(meta.downloadUrl, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer user-a' }
+  }), mockEnv, {});
+  assert.equal(deleted.status, 200);
+
+  const publish = note => worker.fetch(new Request('https://api.test/api/files', {
+    method: 'POST',
+    headers: { Authorization:'Bearer user-a', 'X-Note':Buffer.from(JSON.stringify(note)).toString('base64') },
+    body:pdfBytes
+  }), mockEnv, {});
+  const note = {title:'Test notes', subject:'Physics', semester:'Semester 1', category:'Exam Prep',
+    branches:['IT'], description:'Unicode π', tags:['unit-1']};
+  assert.equal((await publish({...note,branches:[]})).status,400);
+  assert.equal(store.size,0);
+  rejectWrite = true;
+  const failed = await publish(note);
+  assert.ok(failed.status >= 400);
+  assert.equal(store.size,0);
+  rejectWrite = false;
+  const published = await publish(note);
+  assert.equal(published.status,201);
+  const created = await published.json();
+  assert.equal(created.description,note.description);
+  assert.equal(created.uploaderId,'uid-a');
+  assert.ok(store.has(created.storagePath));
+});

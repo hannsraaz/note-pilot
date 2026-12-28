@@ -102,11 +102,18 @@ public class MainActivity extends Screen {
         add(box,button("Open PDF",true,v->{popup.dismiss();read(n);}),0);
         add(box,button(marked(n)?"Remove from saved":"Save note",false,v->{
             String noteId=n.optString("id");
-            bookmarks.edit().putBoolean(noteId,!marked(n)).apply();
+            final boolean add=!marked(n);
+            final SharedPreferences target=bookmarks;
             if(Account.isSignedIn(this))worker.execute(()->{
-                try{Account.api(this,"POST","/api/notes/"+java.net.URLEncoder.encode(noteId,"UTF-8")+"/save",new JSONObject(),true);}
-                catch(Exception ignored){}
+                try{
+                    String route="/api/notes/"+java.net.URLEncoder.encode(noteId,"UTF-8");
+                    JSONObject result=Account.api(this,"GET",route+"/engagement",null,true);
+                    if(result.getBoolean("saved")!=add)result=Account.api(this,"POST",route+"/save",new JSONObject(),true);
+                    target.edit().putBoolean(noteId,result.getBoolean("saved")).apply();
+                    runOnUiThread(this::filter);
+                }catch(Exception failure){runOnUiThread(()->message("Could not update saved notes. Please try again."));}
             });
+            else target.edit().putBoolean(noteId,add).apply();
             popup.dismiss();filter();
         }),0);
         add(box,link("Close",v->popup.dismiss()),0);
@@ -116,8 +123,25 @@ public class MainActivity extends Screen {
         popup.show();
         popup.getWindow().setLayout(Math.min(dp(450),getResources().getDisplayMetrics().widthPixels-dp(32)),-2);
     }
+    void syncBookmarks(){
+        String uid=Account.prefs(this).getString("uid","");
+        bookmarks=getSharedPreferences(uid.isEmpty()?"saved":"saved-"+uid,MODE_PRIVATE);
+        if(uid.isEmpty())return;
+        SharedPreferences target=bookmarks;
+        worker.execute(()->{
+            try{
+                String route="/api/users/"+java.net.URLEncoder.encode(uid,"UTF-8")+"/saved?paginated=true&limit=50";
+                JSONArray notes=Account.accountPages(this,route).getJSONArray("notes");
+                if(!uid.equals(Account.prefs(this).getString("uid","")))return;
+                SharedPreferences.Editor edit=target.edit().clear();
+                for(int i=0;i<notes.length();i++)edit.putBoolean(notes.getJSONObject(i).getString("id"),true);
+                edit.apply();
+                runOnUiThread(this::filter);
+            }catch(Exception ignored){ /* Keep the device cache when offline. */ }
+        });
+    }
     void update(boolean initial){
-        refresh.setEnabled(false);state="Updating";filter();
+        refresh.setEnabled(false);state="Updating";syncBookmarks();filter();
         worker.execute(()->{
             if(initial)try{
                 JSONArray local=Library.load(this);
@@ -153,7 +177,11 @@ public class MainActivity extends Screen {
         for(int i=0;i<8;i++)counts[i].setText(quantity(total[i]));
     }
     void openAccount(String view){
-        startActivity(new Intent(this,Account.class).putExtra("view",view));
+        startActivityForResult(new Intent(this,Account.class).putExtra("view",view),42);
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code==42)update(false);
     }
     void web(String route){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://hannsraaz.github.io/note-pilot/"+route)));}

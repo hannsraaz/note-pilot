@@ -65,6 +65,8 @@ partial class Pilot {
 
     void SaveSession(SessionData data){
         session=data;
+        if(data==null)marks=new HashSet<string>(Load("saved.json",new string[0]));
+        UpdateAccountBadge();
         string path=Path.Combine(dir,"session.dat");
         try{
             if(data==null){
@@ -98,9 +100,11 @@ partial class Pilot {
     async Task<bool> RefreshTokenAsync(){
         if(session==null || String.IsNullOrEmpty(session.refreshToken))return false;
         try{
+            var owner=session;
             var payload=json.Serialize(new{refreshToken=session.refreshToken});
             var content=new StringContent(payload,Encoding.UTF8,"application/json");
             var res=await http.PostAsync(API_BASE+"/api/auth/refresh",content);
+            if(session!=owner)return false;
             if(!res.IsSuccessStatusCode){
                 if((int)res.StatusCode==400 || (int)res.StatusCode==401)SaveSession(null);
                 return false;
@@ -148,6 +152,46 @@ partial class Pilot {
         throw new InvalidOperationException("Session expired. Please sign in again.");
     }
 
+    async Task<Dictionary<string,object>> UploadPdfAsync(string filePath,object note){
+        var info=new FileInfo(filePath);
+        if(!info.Exists)throw new InvalidOperationException("Selected PDF file was not found.");
+        if(info.Length==0)throw new InvalidOperationException("Selected PDF file is empty.");
+        if(info.Length>25L*1024L*1024L)throw new InvalidOperationException("PDF file exceeds the 25 MB limit.");
+        byte[] bytes=File.ReadAllBytes(filePath);
+        if(bytes.Length<5 || bytes[0]!=0x25 || bytes[1]!=0x50 || bytes[2]!=0x44 || bytes[3]!=0x46 || bytes[4]!=0x2D)
+            throw new InvalidOperationException("Selected file is not a valid PDF.");
+        string fileName=Path.GetFileName(filePath);
+        for(int attempt=0;attempt<2;attempt++){
+            if(session==null || String.IsNullOrEmpty(session.token))
+                throw new InvalidOperationException("Please sign in first.");
+            var req=new HttpRequestMessage(HttpMethod.Post,API_BASE+"/api/files");
+            req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",session.token);
+            req.Headers.Add("X-File-Name",Uri.EscapeDataString(fileName));
+            var header=Convert.ToBase64String(Encoding.UTF8.GetBytes(json.Serialize(note)));
+            if(header.Length>16384)throw new InvalidOperationException("Shorten the note description or tags.");
+            req.Headers.Add("X-Note",header);
+            var content=new ByteArrayContent(bytes);
+            content.Headers.ContentType=new MediaTypeHeaderValue("application/pdf");
+            req.Content=content;
+            var res=await http.SendAsync(req);
+            if(res.StatusCode==System.Net.HttpStatusCode.Unauthorized && attempt==0 &&
+                session!=null && !String.IsNullOrEmpty(session.refreshToken)){
+                if(await RefreshTokenAsync())continue;
+            }
+            string text=await res.Content.ReadAsStringAsync();
+            if(!res.IsSuccessStatusCode){
+                string message="PDF upload failed (HTTP "+(int)res.StatusCode+").";
+                try{
+                    var err=json.Deserialize<ApiError>(text);
+                    if(err!=null && !String.IsNullOrEmpty(err.error))message=err.error;
+                }catch(Exception){}
+                throw new InvalidOperationException(message);
+            }
+            return json.Deserialize<Dictionary<string,object>>(text);
+        }
+        throw new InvalidOperationException("Session expired. Please sign in again.");
+    }
+
     void EnsureAccountOverlay(){
         if(accountOverlay!=null)return;
         accountOverlay=new Grid{Visibility=Visibility.Collapsed,Background=new SolidColorBrush(Color.FromArgb(118,18,31,54))};
@@ -162,6 +206,7 @@ partial class Pilot {
         };
         shell.SetResourceReference(Border.BackgroundProperty,"Solid");
         var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        scroll.ScrollChanged+=delegate{Glass.Redraw(scroll);};
         accountBody=new StackPanel{MinWidth=400};
         scroll.Content=accountBody;
         shell.Child=scroll;
@@ -262,7 +307,7 @@ partial class Pilot {
             DockPanel.SetDock(rightExtra,Dock.Right);
             bar.Children.Add(rightExtra);
         }
-        var titles=new StackPanel();
+        var titles=new StackPanel{Margin=new Thickness(0,0,18,0)};
         titles.Children.Add(HeadingText(title,24));
         if(!String.IsNullOrEmpty(subtitle))titles.Children.Add(MutedText(subtitle,14));
         bar.Children.Add(titles);
@@ -270,7 +315,9 @@ partial class Pilot {
     }
 
     void RenderAuth(bool isSignup){
+        ((ScrollViewer)((Glass)accountOverlay.Children[0]).Child).ScrollToTop();
         accountBody.Children.Clear();
+        accountBody.MinWidth=400;
         accountBody.MaxWidth=440;
         accountBody.Children.Add(ModalHeader(
             isSignup?"Create your account":"Sign in to NotePilot",
@@ -338,17 +385,18 @@ partial class Pilot {
                 if(isSignup)result=await ApiAsync<SessionData>("POST","/api/auth/register",new{name,email,password});
                 else result=await ApiAsync<SessionData>("POST","/api/auth/login",new{email,password});
                 SaveSession(result);
+                marks.Clear();
+                if(pendingView=="upload")await SyncMarks(result.user);
                 if(pendingView=="upload")RenderUpload();else RenderDashboard();
             }catch(Exception e){
-                statusText.Text=e.Message;
+                statusText.Text=e.Message.Contains("EMAIL_EXISTS")?"This email already has an account. Sign in instead.":
+                    e.Message.Contains("INVALID_")||e.Message.Contains("EMAIL_NOT_FOUND")?"Check your email and password.":
+                    "Could not sign in. Check your connection and try again.";
             }finally{accountBusy=false;submit.IsEnabled=true;}
         };
         accountBody.Children.Add(submit);
         accountBody.Children.Add(statusText);
-        accountBody.Children.Add(NoticeBox(
-            "Google Sign-In unavailable without a browser",
-            "Google prohibits embedded WebView OAuth (disallowed_useragent) and desktop OAuth requires opening the system browser. Use email and password here to stay fully inside the app."
-        ));
+
     }
 
     Border StatCard(string label,TextBlock valueText){
@@ -364,9 +412,31 @@ partial class Pilot {
         return card;
     }
 
+    async Task<AccountBatch> AccountPages(string path){
+        var first=await ApiAsync<AccountBatch>("GET",path,null,true);
+        var notes=new List<Note>(first.notes??new Note[0]);
+        var page=first;
+        while(page.hasMore&&!String.IsNullOrEmpty(page.nextCursor)){
+            page=await ApiAsync<AccountBatch>("GET",path+"&cursor="+Uri.EscapeDataString(page.nextCursor),null,true);
+            notes.AddRange(page.notes??new Note[0]);
+        }
+        first.notes=notes.ToArray();
+        return first;
+    }
+
+    async Task SyncMarks(UserInfo user){
+        try{
+            var result=await AccountPages("/api/users/"+Uri.EscapeDataString(user.uid)+"/saved?paginated=true&limit=50");
+            if(session==null||session.user!=user)return;
+            marks=new HashSet<string>(result.notes.Select(n=>n.id));Filter(false);
+        }catch(Exception){ /* Keep the current selection when offline. */ }
+    }
+
     async void RenderDashboard(){
+        ((ScrollViewer)((Glass)accountOverlay.Children[0]).Child).ScrollToTop();
         accountBody.Children.Clear();
         accountBody.MaxWidth=720;
+        accountBody.MinWidth=630;
         var user=session!=null?session.user:null;
         if(user==null){RenderAuth(false);return;}
 
@@ -376,7 +446,7 @@ partial class Pilot {
         var refreshBtn=new Button{Content="Refresh",Style=(Style)window.Resources["Link"],Margin=new Thickness(0,0,6,0)};
         refreshBtn.Click+=delegate{RenderDashboard();};
         var signOutBtn=new Button{Content="Sign out",Style=(Style)window.Resources["Link"],Margin=new Thickness(0,0,6,0)};
-        signOutBtn.Click+=delegate{SaveSession(null);RenderAuth(false);};
+        signOutBtn.Click+=delegate{SaveSession(null);Filter(false);RenderAuth(false);};
         headerBtns.Children.Add(uploadBtn);headerBtns.Children.Add(refreshBtn);headerBtns.Children.Add(signOutBtn);
 
         accountBody.Children.Add(ModalHeader(
@@ -408,12 +478,12 @@ partial class Pilot {
         accountBody.Children.Add(savedPanel);
 
         try{
-            var uploadsTask=ApiAsync<AccountBatch>("GET","/api/users/"+Uri.EscapeDataString(user.uid)+"/uploads?paginated=true&summary=true&limit=50");
-            var savedTask=ApiAsync<AccountBatch>("GET","/api/users/"+Uri.EscapeDataString(user.uid)+"/saved?paginated=true&summary=true&limit=50",null,true);
-            await Task.WhenAll(uploadsTask,savedTask);
-
-            var uploads=uploadsTask.Result;
-            var savedRes=savedTask.Result;
+            var path="/api/users/"+Uri.EscapeDataString(user.uid);
+            var savedRes=await AccountPages(path+"/saved?paginated=true&summary=true&limit=50");
+            if(session==null || session.user!=user)return;
+            marks=new HashSet<string>(savedRes.notes.Select(n=>n.id));Filter(false);
+            var uploads=await AccountPages(path+"/uploads?paginated=true&summary=true&limit=50");
+            if(session==null || session.user!=user)return;
             if(uploads.stats!=null){
                 stUploads.Text=uploads.stats.total.ToString();
                 stLikes.Text=uploads.stats.likes.ToString();
@@ -427,7 +497,7 @@ partial class Pilot {
 
             uploadsPanel.Children.Clear();
             if(uploads.notes==null||uploads.notes.Length==0){
-                uploadsPanel.Children.Add(MutedText("No uploads yet. Select Upload notes to share a PDF link.",13));
+                uploadsPanel.Children.Add(MutedText("No uploads yet. Select Upload notes to share a PDF.",13));
             }else{
                 foreach(var n in uploads.notes){
                     var note=n;
@@ -442,7 +512,7 @@ partial class Pilot {
                     var delBtn=new Button{Content="Delete",Style=(Style)window.Resources["Link"],Margin=new Thickness(4,0,0,0)};
                     delBtn.Click+=async delegate{
                         var confirm=MessageBox.Show(window,
-                            "Delete \""+note.title+"\" from NotePilot?\n\nNote: deleting the PDF file inside Google Drive requires Google Drive OAuth, so remove the file in Drive manually if needed.",
+                            "Delete \""+note.title+"\" from NotePilot?\n\n"+(note.storageProvider=="cloudflare-do"?"The uploaded PDF will also be deleted.":"The original file will remain in Google Drive."),
                             "Delete note",MessageBoxButton.YesNo,MessageBoxImage.Warning);
                         if(confirm!=MessageBoxResult.Yes)return;
                         try{
@@ -514,7 +584,9 @@ partial class Pilot {
 
     void RenderNoteForm(Note existing){
         bool isEdit=existing!=null;
+        ((ScrollViewer)((Glass)accountOverlay.Children[0]).Child).ScrollToTop();
         accountBody.Children.Clear();
+        accountBody.MinWidth=400;
         accountBody.MaxWidth=580;
 
         var backBtn=new Button{Content="← Dashboard",Style=(Style)window.Resources["Link"],Margin=new Thickness(0,0,6,0)};
@@ -522,7 +594,7 @@ partial class Pilot {
 
         accountBody.Children.Add(ModalHeader(
             isEdit?"Edit note":"Upload notes",
-            isEdit?"Update metadata for your published PDF.":"Publish a public Google Drive PDF link to the NotePilot library.",
+            isEdit?"Update the details of your published PDF.":"Share a PDF with your classmates.",
             backBtn
         ));
 
@@ -563,18 +635,44 @@ partial class Pilot {
         accountBody.Children.Add(FieldLabel("Description"));
         accountBody.Children.Add(InputBox(descBox));
 
-        var tagsBox=new TextBox();
+        var tagsBox=new TextBox{Text=isEdit?String.Join(", ",existing.tags??new string[0]):""};
         accountBody.Children.Add(FieldLabel("Tags (comma separated)"));
         accountBody.Children.Add(InputBox(tagsBox));
 
         TextBox linkBox=null;
+        string pickedPdfPath=null;
         if(!isEdit){
+            accountBody.Children.Add(FieldLabel("PDF file (up to 25 MB) *"));
+            var fileRow=new DockPanel{Margin=new Thickness(0,2,0,0)};
+            var fileLabel=MutedText("No PDF selected yet",13);
+            fileLabel.VerticalAlignment=VerticalAlignment.Center;
+            fileLabel.Margin=new Thickness(12,0,0,0);
+            var pickBtn=new Button{Content="Choose PDF…",Padding=new Thickness(14,8,14,8)};
+            pickBtn.Click+=delegate{
+                var dlg=new Microsoft.Win32.OpenFileDialog{Filter="PDF files|*.pdf",Title="Select a PDF to upload"};
+                if(dlg.ShowDialog(window)==true){
+                    var fi=new FileInfo(dlg.FileName);
+                    if(fi.Length>25L*1024L*1024L){
+                        fileLabel.Text="File exceeds 25 MB limit.";
+                        pickedPdfPath=null;
+                        return;
+                    }
+                    pickedPdfPath=dlg.FileName;
+                    double mb=fi.Length/1048576.0;
+                    fileLabel.Text=fi.Name+" ("+(mb>=1?mb.ToString("0.0")+" MB":(fi.Length/1024)+" KB")+")";
+                }
+            };
+            DockPanel.SetDock(pickBtn,Dock.Left);
+            fileRow.Children.Add(pickBtn);
+            fileRow.Children.Add(fileLabel);
+            accountBody.Children.Add(fileRow);
+
             linkBox=new TextBox();
-            accountBody.Children.Add(FieldLabel("Public Google Drive PDF link *"));
+            accountBody.Children.Add(FieldLabel("Or paste a public Google Drive PDF link"));
             accountBody.Children.Add(InputBox(linkBox));
             accountBody.Children.Add(NoticeBox(
-                "Direct local PDF upload requires Google Drive OAuth",
-                "NotePilot stores PDFs in each uploader's Google Drive, and Google Drive OAuth requires a browser consent popup. To upload natively without opening a browser, upload your PDF to Google Drive with \"Anyone with the link\" enabled and paste the link above."
+                "Who can see this PDF?",
+                "Anyone with the link can read and download your PDF. Only share material you have permission to publish."
             ));
         }
 
@@ -597,48 +695,34 @@ partial class Pilot {
             var tags=tagsBox.Text.Split(new[]{','},StringSplitOptions.RemoveEmptyEntries).Select(t=>t.Trim()).Where(t=>t.Length>0).ToArray();
 
             string driveId=null;
-            if(!isEdit){
+            if(!isEdit && String.IsNullOrEmpty(pickedPdfPath)){
                 driveId=ExtractDriveId(linkBox.Text);
                 if(String.IsNullOrEmpty(driveId)){
-                    status.Text="Enter a valid public Google Drive PDF link (or file ID).";return;
+                    status.Text="Choose a local PDF file or paste a valid public Google Drive PDF link.";return;
                 }
             }
 
             accountBusy=true;submit.IsEnabled=false;
-            status.Text=isEdit?"Saving changes…":"Publishing note…";
+            status.Text=isEdit?"Saving changes…":(!String.IsNullOrEmpty(pickedPdfPath)?"Uploading PDF…":"Publishing note…");
             try{
+                var note=new{
+                    title, subject=subjectText, branches,
+                    semester=(string)semBox.SelectedItem, category=(string)catBox.SelectedItem,
+                    description=descBox.Text.Trim(), tags
+                };
                 if(isEdit){
-                    await ApiAsync<Dictionary<string,object>>("PUT","/api/notes/"+Uri.EscapeDataString(existing.id),new{
-                        title,
-                        subject=subjectText,
-                        branches,
-                        semester=(string)semBox.SelectedItem,
-                        category=(string)catBox.SelectedItem,
-                        description=descBox.Text.Trim(),
-                        tags
-                    },true);
+                    await ApiAsync<Dictionary<string,object>>("PUT","/api/notes/"+Uri.EscapeDataString(existing.id),note,true);
+                }else if(!String.IsNullOrEmpty(pickedPdfPath)){
+                    await UploadPdfAsync(pickedPdfPath,note);
                 }else{
-                    var payload=new{
-                        note=new{
-                            title,
-                            subject=subjectText,
-                            branches,
-                            semester=(string)semBox.SelectedItem,
-                            category=(string)catBox.SelectedItem,
-                            description=descBox.Text.Trim(),
-                            tags
-                        },
-                        uploadMeta=new{
-                            storageProvider="google-drive",
-                            storagePath=driveId,
-                            fileName=title+".pdf",
-                            fileSize=0,
-                            fileUrl="https://drive.google.com/file/d/"+driveId+"/view?usp=drivesdk",
-                            downloadUrl="https://drive.google.com/uc?export=download&id="+driveId,
-                            previewUrl="https://drive.google.com/file/d/"+driveId+"/preview"
-                        }
+                    var uploadMeta=new{
+                        storageProvider="google-drive", storagePath=driveId,
+                        fileName=title+".pdf", fileSize=0,
+                        fileUrl="https://drive.google.com/file/d/"+driveId+"/view?usp=drivesdk",
+                        downloadUrl="https://drive.google.com/uc?export=download&id="+driveId,
+                        previewUrl="https://drive.google.com/file/d/"+driveId+"/preview"
                     };
-                    await ApiAsync<Dictionary<string,object>>("POST","/api/notes",payload,true);
+                    await ApiAsync<Dictionary<string,object>>("POST","/api/notes",new{note,uploadMeta},true);
                 }
                 await Refresh();
                 RenderDashboard();

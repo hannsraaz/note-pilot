@@ -11,14 +11,14 @@ NotePilot is a college PDF library. Students can browse eight semesters, find no
 - **Read** — Preview a PDF, open it in a new tab, or download it. Sign in to bookmark, like, or comment on notes.
 - **Contribute** — Sign in with Google or email, upload one or more PDFs, and manage your uploads and bookmarks from the dashboard.
 
-Each PDF can be up to **25 MB**. Uploads go to Google Drive, where **anyone with the link can view the file**. Only upload material you have permission to share.
+Each PDF can be up to **25 MB**. Website uploads go to Google Drive, where **anyone with the link can view the file**. Only upload material you have permission to share.
 
 ## Install NotePilot
 
 - **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Android.apk?v=1.1) and open it to install the native app with a built-in PDF reader.
 - **Windows** — [Download the desktop installer](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe?v=2.1.0) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
 
-Both apps cache opened PDFs and save bookmarks on the device. Use the website for sign-in, uploads and discussions.
+The published Android 1.1 and Windows 2.1 downloads cache opened PDFs and use device bookmarks. The newer [native app source](native/README.md) also includes email sign-in, a dashboard and direct PDF uploads.
 
 The [native Android and Windows clients](native/README.md) have separate build instructions. Building them leaves the published downloads unchanged.
 

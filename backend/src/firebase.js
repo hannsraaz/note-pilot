@@ -630,7 +630,7 @@ export async function deleteNote(noteId, userId, env, idToken) {
   const base = getFirestoreBase(env);
   const url = `${base}/notes/${noteId}?key=${env.FIREBASE_API_KEY}`;
   const res = await firestoreFetch(url, { method: "DELETE" }, idToken);
-  return res.ok;
+  return res.ok ? existing : null;
 }
 
 // ==========================================

@@ -10,6 +10,7 @@ import org.json.*;
 final class Library {
     static final String API="https://note-pilot-api.hannsraaz.workers.dev/api/notes?paginated=true&limit=100";
     static final Pattern DRIVE=Pattern.compile("[?&]id=([A-Za-z0-9_-]{10,150})(?:&|$)");
+    static final Pattern CLOUD=Pattern.compile("/api/files/([A-Za-z0-9_-]{8,80})(?:\\?|$)");
     static void copy(InputStream in, OutputStream out, long limit) throws IOException {
         byte[] buffer=new byte[32768];
         int count;
@@ -55,15 +56,23 @@ final class Library {
         return notes;
     }
     static File pdf(Context c,String url) throws IOException {
-        Matcher match=DRIVE.matcher(url);
-        if(!match.find())throw new IOException("Missing Drive file");
-        String id=match.group(1);
+        String id, sourceUrl;
+        Matcher cf=CLOUD.matcher(url==null?"":url);
+        if(cf.find()){
+            id=cf.group(1);
+            sourceUrl=Account.API_BASE+"/api/files/"+id;
+        }else{
+            Matcher match=DRIVE.matcher(url==null?"":url);
+            if(!match.find())throw new IOException("Missing Drive file");
+            id=match.group(1);
+            sourceUrl="https://drive.usercontent.google.com/download?export=download&confirm=t&id="+id;
+        }
         File file=new File(c.getFilesDir(),id+".pdf");
         if(file.exists())return file;
         File temp=File.createTempFile("reading",".part",c.getFilesDir());
         try{
             try(FileOutputStream out=new FileOutputStream(temp)){
-                download("https://drive.usercontent.google.com/download?export=download&confirm=t&id="+id,out,104857600);
+                download(sourceUrl,out,104857600);
             }
             try(FileInputStream in=new FileInputStream(temp)){
                 for(byte b:"%PDF-".getBytes("US-ASCII"))if(in.read()!=b)throw new IOException("Invalid PDF");

@@ -14,6 +14,8 @@ using System.Text.RegularExpressions;
 
 public class Note {
     public string id {get;set;}
+    public string[] tags {get;set;}
+    public string storageProvider {get;set;}
     public string uploaderName {get;set;}
     public string title {get;set;}
     public string description {get;set;}
@@ -83,14 +85,25 @@ partial class Pilot {
         Btn("Refresh").Click+=async delegate{await Refresh();};
         Btn("Bookmark").Click+=async delegate{
             var n=Selected;
-            var next=new HashSet<string>(marks);
-            if(!next.Add(n.id)) next.Remove(n.id);
-            try{Store("saved.json",next); marks=next; Filter(false);}
-            catch(Exception){Label("Message").Text="Could not save the bookmark.";}
-            if(session!=null && !String.IsNullOrEmpty(session.token)){
-                try{await ApiAsync<Dictionary<string,object>>("POST","/api/notes/"+Uri.EscapeDataString(n.id)+"/save",new{},true);}
-                catch(Exception){}
-            }
+            var user=session==null?null:session.user;
+            Btn("Bookmark").IsEnabled=false;
+            try{
+                bool add=!marks.Contains(n.id);
+                if(user!=null){
+                    string route="/api/notes/"+Uri.EscapeDataString(n.id);
+                    var current=await ApiAsync<Dictionary<string,bool>>("GET",route+"/engagement",null,true);
+                    if(session==null||session.user!=user)return;
+                    if(current["saved"]!=add){
+                        var result=await ApiAsync<Dictionary<string,bool>>("POST",route+"/save",new{},true);
+                        if(session==null||session.user!=user)return;
+                        add=result["saved"];
+                    }
+                }
+                if(add)marks.Add(n.id);else marks.Remove(n.id);
+                if(user==null)Store("saved.json",marks);
+                Filter(false);
+            }catch(Exception){Label("Message").Text="Could not update saved notes. Please try again.";}
+            finally{Btn("Bookmark").IsEnabled=true;}
         };
         Btn("Read").Click+=async delegate{await Open(false);};
         Btn("Export").Click+=async delegate{await Open(true);};
@@ -113,6 +126,7 @@ partial class Pilot {
             Store("catalog.json",catalog);
         }catch(Exception){state=catalog.Count==0?"Couldn’t load notes. Try Refresh":"Showing local library";}
         Btn("Refresh").IsEnabled=true;Home();
+        if(session!=null && session.user!=null)await SyncMarks(session.user);
         Filter(true);
     }
     void Filter(bool reset){
@@ -147,13 +161,23 @@ partial class Pilot {
         Label("Message").Text=busy?"Downloading PDF…":"";
     }
     async Task<string> Fetch(Note n){
-        var m=Regex.Match(n.downloadUrl??"","[?&]id=([A-Za-z0-9_-]{10,150})(?:&|$)");
-        if(!m.Success)throw new InvalidDataException();
-        string id=m.Groups[1].Value, file=Path.Combine(dir,id+".pdf");
+        string url=n.downloadUrl??"";
+        string id,sourceUrl;
+        var cf=Regex.Match(url,@"/api/files/([A-Za-z0-9_-]{8,80})(?:\?|$)");
+        if(cf.Success){
+            id=cf.Groups[1].Value;
+            sourceUrl=API_BASE+"/api/files/"+id;
+        }else{
+            var m=Regex.Match(url,"[?&]id=([A-Za-z0-9_-]{10,150})(?:&|$)");
+            if(!m.Success)throw new InvalidDataException();
+            id=m.Groups[1].Value;
+            sourceUrl="https://drive.usercontent.google.com/download?export=download&confirm=t&id="+id;
+        }
+        string file=Path.Combine(dir,id+".pdf");
         if(File.Exists(file))return file;
         string tmp=file+"."+Guid.NewGuid()+".part";
         try{
-            using(var response=await http.GetAsync("https://drive.usercontent.google.com/download?export=download&confirm=t&id="+id,HttpCompletionOption.ResponseHeadersRead)){
+            using(var response=await http.GetAsync(sourceUrl,HttpCompletionOption.ResponseHeadersRead)){
                 response.EnsureSuccessStatusCode();
                 using(var src=await response.Content.ReadAsStreamAsync())
                 using(var dest=File.Create(tmp)){
@@ -210,6 +234,8 @@ partial class Pilot {
                 p.Close();
                 p.OpenAccount("dashboard");
                 p.Preview("Windows-Login");
+                p.RenderUpload();
+                p.Preview("Windows-Upload");
                 p.CloseAccount();
                 p.window.Width=840;p.window.UpdateLayout();
                 p.page.ScrollToTop();p.window.UpdateLayout();

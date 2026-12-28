@@ -5,7 +5,10 @@
  */
 
 import { getCorsHeaders, handleOptions, jsonResponse } from "./cors.js";
+import { PdfStore, MAX_PDF_BYTES, isPdfHeader, sanitizeFileName } from "./pdf-store.js";
 import { checkRateLimit } from "./ratelimit.js";
+
+export { PdfStore };
 import {
   addComment,
   createNote,
@@ -232,6 +235,129 @@ export default {
       }
 
       // ----------------------------------------------------
+      // Native PDF File Storage Routes (Durable Objects)
+      // ----------------------------------------------------
+      if (path === "/api/files" && method === "POST") {
+        const token = extractBearerToken(request);
+        const user = await verifyUserToken(token, env);
+        if (!user) {
+          return jsonResponse({ error: "Sign in before uploading PDFs." }, 401, request, env);
+        }
+        if (!env.PDF_STORE) {
+          return jsonResponse({ error: "File storage binding is not configured." }, 503, request, env);
+        }
+
+        // Keep publication on the server so a client disconnect between requests
+        // cannot strand a PDF after the file transfer completes.
+        let note;
+        const encoded = request.headers.get("X-Note");
+        if (encoded !== null) {
+          try {
+            if (encoded.length > 16384) throw new Error();
+            const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+            note = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+            if (![note.title, note.subject, note.category].every(x => typeof x === "string" && x.trim()) ||
+                !/^Semester [1-8]$/.test(note.semester) ||
+                !Array.isArray(note.branches) || !note.branches.length ||
+                !note.branches.every(b => ["IT","CSE","ME","ECE"].includes(b)) ||
+                typeof note.description !== "string" || !Array.isArray(note.tags) ||
+                !note.tags.every(t => typeof t === "string")) throw new Error();
+          } catch {
+            return jsonResponse({ error: "Check the note details and shorten long descriptions." }, 400, request, env);
+          }
+        }
+
+        const contentLength = Number(request.headers.get("Content-Length") || 0);
+        if (contentLength > MAX_PDF_BYTES) {
+          return jsonResponse({ error: "File size exceeds the 25 MB limit." }, 413, request, env);
+        }
+
+        const bytes = new Uint8Array(await request.arrayBuffer());
+        if (bytes.byteLength === 0) {
+          return jsonResponse({ error: "Select a PDF file before uploading." }, 400, request, env);
+        }
+        if (bytes.byteLength > MAX_PDF_BYTES) {
+          return jsonResponse({ error: "File size exceeds the 25 MB limit." }, 413, request, env);
+        }
+        if (!isPdfHeader(bytes)) {
+          return jsonResponse({ error: "Only valid PDF files are supported." }, 400, request, env);
+        }
+
+        const fileId = `cf_${crypto.randomUUID().replace(/-/g, "")}`;
+        const rawName = request.headers.get("X-File-Name") || "note.pdf";
+        let decodedName = rawName;
+        try { decodedName = decodeURIComponent(rawName.replace(/\+/g, " ")); } catch {}
+        const fileName = sanitizeFileName(decodedName);
+
+        const stub = env.PDF_STORE.get(env.PDF_STORE.idFromName(fileId));
+        const storeRes = await stub.fetch("https://pdf-store.internal/store", {
+          method: "PUT",
+          headers: {
+            "X-File-Id": fileId,
+            "X-Uploader-Id": user.uid,
+            "X-File-Name": fileName,
+            "Content-Type": "application/pdf"
+          },
+          body: bytes
+        });
+
+        const stored = await storeRes.json();
+        if (!storeRes.ok) {
+          return jsonResponse(stored, storeRes.status, request, env);
+        }
+
+        const fileUrl = `${url.origin}/api/files/${fileId}`;
+        const uploadMeta = {
+          storageProvider: "cloudflare-do", storagePath: fileId, fileName,
+          fileSize: bytes.byteLength, fileUrl, downloadUrl: fileUrl, previewUrl: fileUrl
+        };
+        if (!note) return jsonResponse(uploadMeta, 201, request, env);
+        try {
+          const created = await createNote(note, uploadMeta, user, env, token);
+          return jsonResponse(created, 201, request, env);
+        } catch (error) {
+          const removed = await stub.fetch("https://pdf-store.internal/file", {
+            method: "DELETE", headers: { "X-Uploader-Id": user.uid }
+          });
+          if (!removed.ok) console.error("PDF rollback failed", fileId);
+          throw error;
+        }
+      }
+
+      const fileMatch = path.match(/^\/api\/files\/([A-Za-z0-9_-]{8,80})$/);
+      if (fileMatch) {
+        const fileId = fileMatch[1];
+        if (!env.PDF_STORE) {
+          return jsonResponse({ error: "File storage binding is not configured." }, 503, request, env);
+        }
+
+        if (method === "GET") {
+          const stub = env.PDF_STORE.get(env.PDF_STORE.idFromName(fileId));
+          const fileRes = await stub.fetch("https://pdf-store.internal/file", { method: "GET" });
+          const headers = new Headers(fileRes.headers);
+          for (const [k, v] of Object.entries(getCorsHeaders(request, env))) {
+            headers.set(k, v);
+          }
+          return new Response(fileRes.body, { status: fileRes.status, headers });
+        }
+
+        if (method === "DELETE") {
+          const token = extractBearerToken(request);
+          const user = await verifyUserToken(token, env);
+          if (!user) {
+            return jsonResponse({ error: "Unauthorized." }, 401, request, env);
+          }
+          const stub = env.PDF_STORE.get(env.PDF_STORE.idFromName(fileId));
+          const delRes = await stub.fetch("https://pdf-store.internal/file", {
+            method: "DELETE",
+            headers: { "X-Uploader-Id": user.uid }
+          });
+          const data = await delRes.json();
+          return jsonResponse(data, delRes.status, request, env);
+        }
+      }
+
+      // ----------------------------------------------------
       // Notes Routes
       // ----------------------------------------------------
       if (path === "/api/notes" && method === "GET") {
@@ -301,6 +427,15 @@ export default {
           const deleted = await deleteNote(noteId, user.uid, env, token);
           if (!deleted) {
             return jsonResponse({ error: "Firestore did not confirm note deletion." }, 502, request, env);
+          }
+          if (deleted?.storageProvider === "cloudflare-do" && deleted.storagePath && env.PDF_STORE) {
+            try {
+              const stub = env.PDF_STORE.get(env.PDF_STORE.idFromName(deleted.storagePath));
+              await stub.fetch("https://pdf-store.internal/file", {
+                method: "DELETE",
+                headers: { "X-Uploader-Id": user.uid }
+              });
+            } catch {}
           }
           return jsonResponse({ success: true }, 200, request, env);
         }
