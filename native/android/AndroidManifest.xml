@@ -8,6 +8,6 @@
             </intent-filter>
         </activity>
         <activity android:name=".Reader" android:exported="false"/>
-        <activity android:name=".Account" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".Account" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" android:exported="false" android:windowSoftInputMode="adjustResize"/>
     </application>
 </manifest>

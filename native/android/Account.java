@@ -10,23 +10,19 @@ import android.widget.*;
 import java.io.*;
 import java.net.*;
 import java.util.*;
-import java.util.regex.*;
 import org.json.*;
 
 public class Account extends Screen {
     static final String API_BASE = "https://note-pilot-api.hannsraaz.workers.dev";
     static final String[] BRANCHES = {"IT", "CSE", "ECE", "ME"};
     static final String[] CATEGORIES = {"Lecture Notes", "Exam Prep", "Lab Manual", "Assignment Guide", "Reference", "Project Notes"};
-    static final Pattern DRIVE_LINK = Pattern.compile("(?:/d/|id=)([A-Za-z0-9_-]{10,150})");
+    UploadQueue queue;
 
     LinearLayout content;
     String pendingView = "dashboard";
     boolean busy;
     GoogleLogin google;
     static final int PICK_PDF = 4041;
-    android.net.Uri pickedPdfUri;
-    String pickedPdfName;
-    TextView pickedPdfLabel;
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("account", MODE_PRIVATE);
@@ -51,15 +47,6 @@ public class Account extends Screen {
             e.putString("displayName", user.optString("displayName", "Student"));
         }
         e.apply();
-    }
-
-    static String extractDriveId(String input) {
-        if (input == null) return null;
-        String trimmed = input.trim();
-        Matcher m = DRIVE_LINK.matcher(trimmed);
-        if (m.find()) return m.group(1);
-        if (trimmed.matches("^[A-Za-z0-9_-]{10,150}$")) return trimmed;
-        return null;
     }
 
     static String readStream(InputStream in) throws IOException {
@@ -321,6 +308,7 @@ public class Account extends Screen {
     }
 
     void showDashboard() {
+        queue = null;
         content.removeAllViews();
         ((ScrollView)content.getParent()).scrollTo(0,0);
         SharedPreferences p = prefs(this);
@@ -527,16 +515,8 @@ public class Account extends Screen {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PICK_PDF && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            pickedPdfUri = data.getData();
-            pickedPdfName = "selected.pdf";
-            try (android.database.Cursor cursor = getContentResolver().query(pickedPdfUri, null, null, null, null)) {
-                if (cursor != null && cursor.moveToFirst()) {
-                    int nameIdx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
-                    if (nameIdx >= 0) pickedPdfName = cursor.getString(nameIdx);
-                }
-            } catch (Exception ignored) {}
-            if (pickedPdfLabel != null) pickedPdfLabel.setText(pickedPdfName);
+        if (requestCode == PICK_PDF && resultCode == RESULT_OK && data != null && queue != null) {
+            queue.picked(data);
         }
     }
 
@@ -556,7 +536,9 @@ public class Account extends Screen {
         boolean isEdit = existing != null;
         content.removeAllViews();
         ((ScrollView)content.getParent()).scrollTo(0,0);
-        topBar(isEdit ? "Edit note" : "Upload notes", "Dashboard", v -> showDashboard());
+        topBar(isEdit ? "Edit note" : "Upload notes", "Dashboard", v -> { if (!busy) showDashboard(); });
+        Button submit = button(isEdit ? "Save changes" : "Publish notes", true, null);
+        queue = isEdit ? null : new UploadQueue(this, submit);
 
         LinearLayout card = stack(true);
         lens(card, pane, 22);
@@ -566,8 +548,12 @@ public class Account extends Screen {
         final String[] selectedCat = {isEdit && !existing.optString("category").isEmpty() ? existing.optString("category") : CATEGORIES[0]};
 
         EditText title = input("Note title", isEdit ? existing.optString("title") : "", InputType.TYPE_CLASS_TEXT, false);
-        add(card, label("Title *"), 0);
-        add(card, title, 0);
+        if (isEdit) {
+            add(card, label("Title *"), 0);
+            add(card, title, 0);
+        } else {
+            add(card, heading("Note details", 18), 0);
+        }
 
         EditText subject = input("Subject name", isEdit ? existing.optString("subject") : "", InputType.TYPE_CLASS_TEXT, false);
         add(card, label("Subject *"), 0);
@@ -619,43 +605,22 @@ public class Account extends Screen {
         add(card, label("Tags (comma separated)"), 0);
         add(card, tags, 0);
 
-        EditText driveLink = isEdit ? null : input("https://drive.google.com/file/d/...", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, false);
-        if (!isEdit) {
-            pickedPdfUri = null;
-            pickedPdfName = null;
-            add(card, label("PDF file (up to 25 MB) *"), 0);
-            LinearLayout pickRow = stack(false);
-            Button pickBtn = button("Choose PDF…", false, v -> {
-                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("application/pdf");
-                startActivityForResult(pick, PICK_PDF);
-            });
-            pickedPdfLabel = text("No PDF selected yet", 13, false);
-            pickedPdfLabel.setTextColor(muted);
-            pickedPdfLabel.setPadding(dp(8), 0, 0, 0);
-            add(pickRow, pickBtn, 0);
-            add(pickRow, pickedPdfLabel, 1);
-            add(card, pickRow, 0);
-
-            add(card, label("Or paste a public Google Drive PDF link"), 0);
-            add(card, driveLink, 0);
-            add(card, notice("Who can see this PDF?",
-                    "Anyone with the link can read and download your PDF. Only share material you have permission to publish."), 0);
-        }
+        if (!isEdit) add(card, notice("Public PDFs",
+                "Anyone with the link can read and download your PDFs. Only share material you have permission to publish."), 0);
 
         TextView status = text("", 13, false);
         status.setTextColor(muted);
         status.setPadding(dp(4), dp(8), dp(4), 0);
 
-        Button submit = button(isEdit ? "Save changes" : "Publish note", true, null);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         submit.setOnClickListener(v -> {
             if (busy) return;
             String t = title.getText().toString().trim();
             String s = subject.getText().toString().trim();
             JSONArray br = new JSONArray();
             for (CheckBox cb : branchChecks) if (cb.isChecked()) br.put(cb.getText().toString());
-            if (t.isEmpty()) { status.setText("Enter a title."); return; }
+            if (!isEdit && !queue.ready(status)) return;
+            if (isEdit && t.isEmpty()) { status.setText("Enter a title."); return; }
             if (s.isEmpty()) { status.setText("Enter a subject."); return; }
             if (br.length() == 0) { status.setText("Select at least one branch."); return; }
             JSONArray tg = new JSONArray();
@@ -663,52 +628,37 @@ public class Account extends Screen {
                 String clean = part.trim();
                 if (!clean.isEmpty()) tg.put(clean);
             }
-            String driveId = (isEdit || pickedPdfUri != null) ? null : extractDriveId(driveLink.getText().toString());
-            if (!isEdit && pickedPdfUri == null && driveId == null) {
-                status.setText("Choose a local PDF file or paste a valid public Google Drive PDF link.");
-                return;
-            }
-            busy = true;
-            submit.setEnabled(false);
-            status.setText(isEdit ? "Saving changes…" : (pickedPdfUri != null ? "Uploading PDF…" : "Publishing note…"));
-            final android.net.Uri uploadUri = pickedPdfUri;
-            final String uploadName = pickedPdfName;
-            final String details = desc.getText().toString().trim();
-            final String sem = selectedSem[0], cat = selectedCat[0];
-            worker.execute(() -> {
-                try {
-                    JSONObject note = new JSONObject()
-                            .put("title", t).put("subject", s).put("branches", br)
-                            .put("semester", sem).put("category", cat)
-                            .put("description", details).put("tags", tg);
-                    if (isEdit) {
-                        api(this, "PUT", "/api/notes/" + URLEncoder.encode(existing.optString("id"), "UTF-8"), note, true);
-                    } else if (uploadUri != null) {
-                        uploadPdf(this, uploadUri, uploadName, note);
-                    } else {
-                        JSONObject meta = new JSONObject()
-                                .put("storageProvider", "google-drive")
-                                .put("storagePath", driveId)
-                                .put("fileName", t + ".pdf")
-                                .put("fileSize", 0)
-                                .put("fileUrl", "https://drive.google.com/file/d/" + driveId + "/view?usp=drivesdk")
-                                .put("downloadUrl", "https://drive.google.com/uc?export=download&id=" + driveId)
-                                .put("previewUrl", "https://drive.google.com/file/d/" + driveId + "/preview");
-                        api(this, "POST", "/api/notes", new JSONObject().put("note", note).put("uploadMeta", meta), true);
-                    }
-                    runOnUiThread(() -> {
-                        busy = false;
-                        message(isEdit ? "Note updated." : "Note published.");
-                        showDashboard();
-                    });
-                } catch (Exception e) {
-                    runOnUiThread(() -> {
-                        busy = false;
-                        submit.setEnabled(true);
-                        status.setText(e.getMessage());
-                    });
+            try {
+                JSONObject note = new JSONObject().put("subject", s).put("branches", br)
+                        .put("semester", selectedSem[0]).put("category", selectedCat[0])
+                        .put("description", desc.getText().toString().trim()).put("tags", tg);
+                if (!isEdit) {
+                    queue.publish(note, status);
+                    return;
                 }
-            });
+                note.put("title", t);
+                busy = true;
+                submit.setEnabled(false);
+                status.setText("Saving changes…");
+                worker.execute(() -> {
+                    try {
+                        api(this, "PUT", "/api/notes/" + URLEncoder.encode(existing.optString("id"), "UTF-8"), note, true);
+                        runOnUiThread(() -> {
+                            busy = false;
+                            message("Note updated.");
+                            showDashboard();
+                        });
+                    } catch (Exception e) {
+                        runOnUiThread(() -> {
+                            busy = false;
+                            submit.setEnabled(true);
+                            status.setText(e.getMessage());
+                        });
+                    }
+                });
+            } catch (JSONException e) {
+                status.setText("Could not prepare the note. Review its details.");
+            }
         });
         add(card, submit, 0);
         add(card, status, 0);
