@@ -1,4 +1,20 @@
-/* Motion stays on the controls, leaving the glass layers and ink transition intact. */
+/* Move the glass and its edge shading together, without animating layout. */
+body.nav-hidden .np-topbar,
+body.nav-hidden::after {
+  transform: translate3d(0, calc(-100% - var(--bar-edge)), 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body[data-page] .np-topbar, body[data-page]::after {
+    transition: transform 280ms cubic-bezier(.22, .8, .3, 1), opacity 280ms ease-out;
+  }
+  body[data-page] .np-topbar:focus-within:has(:focus-visible) {
+    transition: none;
+  }
+}
+
 #closeSearch { flex: none; font-size: 1.5rem; }
 #searchTrigger svg { transition: transform .28s ease; }
 #searchTrigger svg > * { transition: opacity .18s ease; }

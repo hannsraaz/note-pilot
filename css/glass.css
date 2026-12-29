@@ -1,30 +1,31 @@
 /* NotePilot controls. Material adapted from xenitV1/liquid-glass-skill
    assets/tokens.css (MIT, see js/modules/glass.js). */
 :root {
-  --panel: rgb(255 255 255 / 18%);
-  --inset: rgb(235 244 255 / 29%);
-  --glass: rgb(249 252 255 / 25%);
+  --panel: rgba(255, 255, 255, 0.78);
+  --panel-filter: blur(18px);
+  --inset: var(--bg-secondary);
+  --glass: var(--panel);
   --rim: rgb(255 255 255 / 98%);
   --glint: rgb(255 255 255 / 44%);
-  --line: rgb(40 56 86 / 13%);
+  --line: var(--border);
   --surface-shadow: 0 2px 5px #243e6106, 0 10px 32px #243e610c;
   --control-shadow: 0 3px 10px #20395d0c, 0 12px 34px #20395d18;
-  --link: #405e89;
-  --destructive: #af292d;
+  --link: color-mix(in srgb, var(--primary) 72%, black);
+  --destructive: color-mix(in srgb, var(--danger) 74%, black);
   --radius-lg: 24px;
   --h2-size: 1.375rem;
 }
 :root[data-theme="dark"] {
-  --panel: rgb(20 35 59 / 34%);
-  --inset: rgb(50 76 114 / 26%);
-  --glass: rgb(17 31 54 / 40%);
-  --rim: rgb(255 255 255 / 50%);
-  --glint: rgb(221 237 255 / 12%);
-  --line: rgb(206 223 255 / 16%);
+  --panel: rgba(28, 28, 30, 0.76);
+  --rim: var(--border-strong);
+  --glint: rgb(255 255 255 / 8%);
   --surface-shadow: 0 8px 28px #0002;
   --control-shadow: 0 8px 30px #0004;
-  --link: #c3dcff;
-  --destructive: #ff998f;
+  --link: var(--primary);
+  --destructive: var(--danger);
+}
+@supports not ((backdrop-filter: blur(18px)) or (-webkit-backdrop-filter: blur(18px))) {
+  :root[data-theme] { --panel: var(--bg-elevated); }
 }
 
 .glass, #branchPicker.glass {
@@ -66,15 +67,22 @@ body::after {
   mask-image: linear-gradient(black, transparent);
 }
 
-/* One floating bar, with the wallpaper and scrolling content behind it. */
+/* The opening inset scrolls away with the document. The fixed bar itself
+   takes no layout space, so revealing it never moves the reading position. */
+body[data-page] {
+  --bar-edge: 12px;
+  --bar-height: 64px;
+  padding-top: calc(var(--bar-edge) + var(--bar-height));
+}
 .np-topbar {
-  top: 12px;
-  margin: 12px auto 0;
+  position: fixed;
+  inset: var(--bar-edge) 0 auto;
+  margin: 0 auto;
   width: min(1200px, 100% - 32px);
-  min-height: 64px;
+  min-height: var(--bar-height);
   border-radius: 34px;
 }
-.np-topbar-inner { height: 64px; padding: 0 12px 0 24px; }
+.np-topbar-inner { height: var(--bar-height); padding: 0 12px 0 24px; }
 .np-topbar-right { gap: 4px; }
 .np-logo, .np-nav-link, .np-topbar .branch-switch, .np-search-trigger,
 .np-view-all, .browse-link, .np-mobile-nav-link, .np-icon-btn, .np-avatar-btn,
@@ -94,7 +102,29 @@ body::after {
 .np-topbar .np-logo:hover { background: transparent; }
 .np-search-trigger kbd { background: var(--bg-elevated); border: 0; }
 #branchPicker.glass, .np-search-modal-content, .modal-card { border-radius: 28px; }
-.np-mobile-drawer { border-radius: 28px 0 0 28px; }
+.np-mobile-drawer {
+  border-radius: 28px 0 0 28px;
+  padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+}
+.np-mobile-drawer .np-mobile-nav-link {
+  width: 100%;
+  min-height: 48px;
+  justify-content: flex-start;
+  padding-inline: 1rem;
+  text-align: left;
+}
+.np-mobile-drawer .is-active {
+  background: color-mix(in srgb, var(--periwinkle) 35%, var(--panel));
+  color: var(--text);
+}
+.np-mobile-nav-link.is-active::after {
+  content: "";
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--link);
+}
 .np-mobile-nav-link, .np-view-all, .browse-link { display: inline-flex; align-items: center; }
 #branchPicker [data-branch], .np-mobile-nav-link { border: none; border-radius: 16px; }
 .modal-backdrop { z-index: 200; }
@@ -120,9 +150,9 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   position: relative;
   overflow: hidden;
   min-height: 48px;
-  --tint: var(--terracotta);
-  --opaque-fill: color-mix(in srgb, var(--tint) 25%, var(--bg-elevated));
-  --lens: color-mix(in srgb, var(--terracotta) 18%, transparent);
+  --tint: var(--primary-hover);
+  --opaque-fill: var(--bg-secondary);
+  --lens: var(--bg-secondary);
   border: 0;
   -webkit-backdrop-filter: blur(.5px) saturate(135%);
   backdrop-filter: blur(.5px) saturate(135%);
@@ -130,16 +160,10 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
     0 1px 2px #14274633, 0 6px 14px #16294d20;
 }
 .np-hero-actions .np-btn-primary {
-  --tint: var(--primary);
   --opaque-fill: var(--primary);
-  --lens: rgb(37 68 115 / 78%);
+  --lens: var(--primary);
 }
-:root[data-theme="dark"] .np-hero-actions .np-btn-secondary {
-  --lens: color-mix(in srgb, var(--terracotta) 17%, rgb(16 26 43 / 44%));
-}
-:root[data-theme="dark"] .np-hero-actions .np-btn-primary {
-  --lens: rgb(174 208 247 / 81%);
-}
+:root[data-theme="dark"] .np-hero-actions .glass-clear { --tint: var(--text); }
 .np-hero .np-hero-actions .glass-clear { background: transparent; }
 .np-hero-actions .glass-clear::before {
   padding: 1.5px;
@@ -172,7 +196,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 .glass :is(.button,.np-btn,.badge-soft,.tag-chip,.profile-avatar) { text-shadow: none; }
 .glass .input-group :is(input,select,textarea)::placeholder { color: var(--text-secondary); opacity: 1; }
 .glass :is(.button-primary,.np-btn-primary) {
-  background: color-mix(in srgb, var(--primary-hover) 88%, transparent);
+  background: var(--primary);
   box-shadow: inset 0 1px 2px var(--rim), inset 0 -2px 4px var(--line), 0 4px 10px #16294d20;
 }
 .glass :is(.button-primary,.np-btn-primary):hover { background: var(--primary-hover); }
@@ -191,7 +215,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 }
 .np-view-all, .text-link, .browse-link, #chooseFile, .note-page summary { color: var(--link); }
 .np-section { scroll-margin-top: 96px; }
-.np-section-header { align-items: center; margin-bottom: .75rem; }
+.np-section-header { align-items: center; }
 /* Panels share the toolbar rim, with a clearer tint over the illustration. */
 .glass.panel, #subjectPanel.glass {
   position: relative;
@@ -288,8 +312,9 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   .np-topbar-right .np-search-trigger { min-width: 44px; }
 }
 @media (max-width: 980px) {
-  .np-topbar { top: 8px; margin-top: 8px; width: calc(100% - 16px); min-height: 56px; }
-  .np-topbar-inner { height: 56px; padding: 0 6px 0 14px; gap: 0; }
+  body[data-page] { --bar-edge: 8px; --bar-height: 56px; }
+  .np-topbar { width: calc(100% - 16px); }
+  .np-topbar-inner { padding: 0 6px 0 14px; gap: 0; }
   .np-topbar-right { gap: 0; }
   .np-topbar .np-search-trigger { min-width: 44px; background: transparent; }
 }
@@ -315,6 +340,38 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass, #branchPicker.glass, #subjectPanel.glass, .glass.panel { background: var(--opaque-fill, var(--bg-elevated)) !important; }
 }
+/* Keep the material neutral, including the wallpaper copies inside lenses. */
+:root[data-theme] :is(.glass.panel, .np-topbar, dialog.glass, .glass.modal-card, #branchPicker.glass, #subjectPanel.glass) {
+  background-color: var(--panel);
+  -webkit-backdrop-filter: var(--panel-filter);
+  backdrop-filter: var(--panel-filter);
+}
+:root[data-theme] .has-mirror:not(.glass-clear) .paper-lens { opacity: .2; }
+:root[data-theme] :is(.np-hero-sub, .np-section-header, .np-view-all, .lead, #libraryBranch) {
+  text-shadow: 0 1px 3px var(--bg), 0 0 10px var(--bg);
+}
+:root[data-theme] :is(h1, h2, .np-logo, .np-hero h1, .glass.panel h2,
+  .np-section h2, .workspace h2, .note-card .tag-chip, .np-trending-badge,
+  .segments [aria-pressed=true], .auth-tabs .tab-button.is-active) { color: var(--text); }
+:root[data-theme="light"] .gliding-pill { background: var(--bg-elevated); }
+:root[data-theme] .np-topbar :is(.branch-switch, .np-search-trigger) { background-color: var(--inset); }
+:root[data-theme] :is(.note-card, .note-hero) .badge-soft {
+  background: var(--bg-secondary);
+  color: var(--lavender);
+}
+:root[data-theme="light"] :is(.note-card, .note-hero) .badge-soft {
+  color: color-mix(in srgb, var(--lavender) 78%, black);
+}
+:root[data-theme] .glass.np-semester-card.is-active {
+  background: var(--bg-secondary);
+  outline-color: var(--primary);
+}
+:root[data-theme] #subjectChoices button[aria-pressed=true] {
+  background: var(--bg-secondary);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
 /* Clear glass still respects forced colors and increased contrast. */
 @media (prefers-reduced-transparency: reduce) {
   :root:not([data-glass="clear"]) .glass { background: var(--opaque-fill, var(--bg-elevated)) !important; }
@@ -333,7 +390,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 @media (prefers-contrast: more) {
   .study-paper { opacity: .12; }
   :root { --text: #101725; --text-secondary: #25334b; --primary: #344f78; --line: #51607a; }
-  :root[data-theme="dark"] { --text: #fff; --text-secondary: #f1f5ff; --primary: #cde4ff; --line: #bacde5; }
+  :root[data-theme="dark"] { --text-secondary: #fff; --primary: #fff; --line: #fff; }
   .glass, .card, button, input, select, textarea { outline: 1px solid currentColor; }
 }
 @media (prefers-reduced-motion: reduce) {

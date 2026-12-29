@@ -1,38 +1,54 @@
-/* ==========================================================================
-   NotePilot — Clean Minimal Redesign
-   Apple-inspired: system typography, light/dark, tight tracking, clean borders
-   ========================================================================== */
+@font-face {
+  font-family: Poppins;
+  src: url("../assets/fonts/Poppins-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("../assets/fonts/Poppins-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("../assets/fonts/Poppins-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
 
 /* --- Design Tokens --- */
 :root {
   color-scheme: light;
 
-  --blue: #5B759E;
-  --sage: #7BA88F;
-  --terracotta: #D88568;
-  --periwinkle: #A8C5E6;
-  --gold: #E8AC56;
-  --lavender: #9D8FB5;
-  --slate: #1E293B;
-  --bg: #F8F9FC;
-  --bg-secondary: #F0F4FA;
-  --bg-elevated: #fff;
-  --bg-hover: #E2E8F0;
-  --bg-active: #E2E8F0;
+  --blue: #0088FF;
+  --sage: #34C759;
+  --terracotta: #FF3B30;
+  --periwinkle: var(--bg-secondary);
+  --gold: #FF9500;
+  --lavender: #AF52DE;
+  --slate: #000000;
+  --bg: #FFFFFF;
+  --bg-secondary: #F2F2F7;
+  --bg-elevated: var(--bg);
+  --bg-hover: color-mix(in srgb, var(--bg-secondary) 94%, black);
+  --bg-active: var(--bg-secondary);
   --text: var(--slate);
-  --text-secondary: #475569;
+  --text-secondary: #3C3C43;
   --text-tertiary: var(--text-secondary);
-  --border: #E2E8F0;
-  --border-strong: #ADBDD2;
+  --border: rgba(60, 60, 67, 0.24);
+  --border-strong: #C6C6C8;
   --primary: var(--blue);
-  --primary-hover: #445C80;
-  --primary-text: #fff;
-  --accent-fill: #F0F4FA;
+  --primary-hover: color-mix(in srgb, var(--primary) 86%, white);
+  --primary-text: var(--text);
+  --accent-fill: var(--bg-secondary);
   --success: var(--sage);
   --danger: var(--terracotta);
   --warning: var(--gold);
-  --paper: url("../assets/study-background.png");
-  --paper-opacity: .84;
+  --paper: url("../assets/study-background-white.png");
+  --paper-opacity: 1;
 
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
@@ -51,7 +67,7 @@
   --h2-size: clamp(1.25rem, 2vw, 1.5rem);
   --body-size: .9375rem;
   --caption-size: .8125rem;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Transitions */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -61,21 +77,28 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #111B2B;
-  --bg-secondary: #25344B;
-  --bg-elevated: var(--slate);
-  --bg-hover: #334155;
-  --bg-active: #162134;
-  --text: #F8F9FC;
-  --text-secondary: #CBD5E1;
-  --border: #384963;
-  --border-strong: #64748B;
-  --primary: var(--periwinkle);
-  --primary-hover: #D0E3FA;
-  --primary-text: var(--slate);
-  --accent-fill: #283B56;
-  --paper: url("../assets/study-background-dark.png");
-  --paper-opacity: .76;
+  --bg: #000000;
+  --bg-elevated: #1C1C1E;
+  --bg-secondary: #2C2C2E;
+  --bg-hover: color-mix(in srgb, var(--bg-secondary) 90%, white);
+  --bg-active: var(--bg-secondary);
+  --text: #FFFFFF;
+  --text-secondary: rgba(235, 235, 245, 0.6);
+  --border: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.32);
+  --blue: #0091FF;
+  --sage: #30D158;
+  --gold: #FF9F0A;
+  --lavender: #BF5AF2;
+  --terracotta: #FF453A;
+  --periwinkle: var(--bg-secondary);
+  --slate: var(--bg);
+  --primary: var(--blue);
+  --primary-hover: color-mix(in srgb, var(--primary) 86%, white);
+  --primary-text: var(--bg);
+  --accent-fill: var(--bg-secondary);
+  --paper: url("../assets/study-background-black.png");
+  --paper-opacity: 1;
 
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
@@ -112,20 +135,6 @@ body[data-page="home"] .study-paper {
   background-position: 74% top;
   mask-image: radial-gradient(ellipse 58% 330px at 92% 190px, #000 48%, #0006 86%),
     radial-gradient(ellipse 450px 125px at 12% 405px, #000d, transparent);
-}
-/* Continue the paper ruling across the blank part of the desktop crop. */
-@media (min-width: 901px) {
-  .study-paper::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, var(--primary) 1px, transparent 1px),
-                linear-gradient(var(--primary) 1px, transparent 1px);
-    background-size: 36px 36px;
-    background-position: 10px 25px;
-    opacity: .24;
-    mask-image: radial-gradient(ellipse 360px 105px at max(215px, 50% - 440px) 398px, black, transparent);
-  }
 }
 @media (max-width: 900px) {
   .study-paper, body[data-page="home"] .study-paper {
@@ -319,8 +328,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .np-hero h1 {
   color: var(--primary);
   font-size: clamp(2rem,4.3vw,3.65rem);
-  line-height: 1.04;
-  letter-spacing: -.05em;
+  line-height: 1.15;
+  letter-spacing: -.035em;
   font-weight: 700;
 }
 .np-logo-icon, .np-nav-link.is-active { color: var(--primary); }
@@ -447,14 +456,16 @@ ul { margin: 0; padding: 0; list-style: none; }
   grid-template-columns: 36px 1fr auto auto;
   align-items: center;
   gap: 1rem;
-  padding: 0.85rem 0;
+  margin-inline: -.5rem;
+  padding: .85rem .5rem;
+  border-radius: var(--radius-md);
   border-bottom: 1px solid var(--border);
   transition: background var(--transition);
 }
 
 .np-recent-item:last-child { border-bottom: 0; }
 
-.np-recent-item:hover { background: var(--bg-hover); margin: 0 -0.5rem; padding-left: 0.5rem; padding-right: 0.5rem; border-radius: var(--radius-md); }
+.np-recent-item:is(:hover, :focus-visible) { background: var(--bg-hover); }
 
 .np-recent-icon {
   width: 36px;
@@ -876,7 +887,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* --- Mobile Drawer --- */
 .np-mobile-drawer {
   margin: 0 0 0 auto;
-  width: min(300px, 85vw);
+  width: min(340px, 88vw);
+  overscroll-behavior: contain;
   height: 100%;
   max-height: 100%;
   color: var(--text);
@@ -1425,7 +1437,8 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 720px) {
   .np-topbar-inner { padding: 0 1rem; }
   .np-layout, .workspace, .page.note-page { padding: 1rem; gap: 1rem; }
-  .np-hero { grid-template-columns: minmax(0,1fr); padding: .75rem 0 1.5rem; }
+  .np-layout { gap: 1.75rem; }
+  .np-hero { grid-template-columns: minmax(0,1fr); padding: .75rem 0; }
   .np-hero-content { padding: 0; }
   .np-hero h1 { font-size: clamp(1.7rem,8vw,2.6rem); }
   .np-hero-sub { font-size: var(--body-size); }

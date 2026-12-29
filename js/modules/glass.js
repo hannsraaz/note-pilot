@@ -102,14 +102,27 @@ function buildMap(w, h, radius, bezel) {
 
 const live = isChromium() && CSS.supports('backdrop-filter', 'url(#lens)');
 const mirrors = new Map();
+// Measure the wallpaper once per frame, before writing any lens styles.
+let alignmentPending = false;
 function alignMirrors() {
-  for (const [el, { source, copy }] of mirrors) {
-    const rect = el.getBoundingClientRect();
-    const paper = source.getBoundingClientRect();
-    copy.style.width = paper.width + 'px';
-    copy.style.height = paper.height + 'px';
-    copy.style.transform = `translate(${paper.left - rect.left}px, ${paper.top - rect.top}px)`;
-  }
+  if (alignmentPending || !mirrors.size) return;
+  alignmentPending = true;
+  requestAnimationFrame(() => {
+    alignmentPending = false;
+    const papers = new Map();
+    const updates = [];
+    for (const [el, { source, copy }] of mirrors) {
+      if (!papers.has(source)) papers.set(source, source.getBoundingClientRect());
+      const paper = papers.get(source);
+      const rect = el.getBoundingClientRect();
+      updates.push({ copy, paper, x: paper.left - rect.left, y: paper.top - rect.top });
+    }
+    for (const { copy, paper, x, y } of updates) {
+      copy.style.width = paper.width + 'px';
+      copy.style.height = paper.height + 'px';
+      copy.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
+    }
+  });
 }
 
 function mirrorPaper(el, id) {
@@ -125,7 +138,7 @@ function mirrorPaper(el, id) {
   el.classList.add('has-mirror');
   layer.style.filter = `url(#${id}) blur(.35px) saturate(135%)`;
   mirrors.set(el, { source, copy, layer });
-  requestAnimationFrame(alignMirrors);
+  alignMirrors();
 }
 
 // Use one displacement pass per visible surface.
@@ -195,7 +208,7 @@ function apply(el) {
   // Floating controls sit above other labels. Sample the illustration alone
   // there so page text is never composited beneath a second line of type.
   if (live && !el.matches('dialog, .modal-card, .np-topbar, .toast, .loading-card')) {
-    el.style.backdropFilter = `url(#${id}) blur(.35px) saturate(135%)`;
+    el.style.backdropFilter = `url(#${id}) var(--panel-filter, blur(.35px) saturate(135%))`;
   } else {
     mirrorPaper(el, id);
   }

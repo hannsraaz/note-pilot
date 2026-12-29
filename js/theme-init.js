@@ -19,5 +19,5 @@
     theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#111B2B" : "#F8F9FC";
+  document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#000000" : "#FFFFFF";
 })();

@@ -49,6 +49,46 @@ export function updateAuthShell(user) {
   document.getElementById("signOut").classList.toggle("hidden", !user);
 }
 
+// Track the furthest position in the current direction so small trackpad
+// deltas accumulate, but jitter around the turning point cannot toggle the bar.
+function initScrollNavigation(header) {
+  const threshold = 12;
+  const page = document.scrollingElement;
+  const position = () => Math.max(0, Math.min(window.scrollY, page.scrollHeight - page.clientHeight));
+  let pivot = position();
+  let hidden = false;
+
+  function setHidden(next) {
+    if (next === hidden) return;
+    hidden = next;
+    document.body.classList.toggle("nav-hidden", hidden);
+  }
+
+  function update() {
+    const y = position();
+    if (y === 0 || (header.contains(document.activeElement) && document.activeElement.matches(":focus-visible"))) {
+      pivot = y;
+      setHidden(false);
+      return;
+    }
+
+    pivot = hidden ? Math.max(pivot, y) : Math.min(pivot, y);
+    if (Math.abs(y - pivot) >= threshold) {
+      setHidden(!hidden);
+      pivot = y;
+    }
+  }
+
+  // Document scroll events already follow the browser's rendering cadence.
+  // Sample each reversal; only change the DOM when visibility changes.
+  window.addEventListener("scroll", update, { passive: true });
+
+  header.addEventListener("focusin", () => {
+    pivot = position();
+    setHidden(false);
+  });
+}
+
 export function initNavigation(user, onLogout) {
   const header = document.getElementById("siteHeader");
   header.innerHTML = `
@@ -151,6 +191,7 @@ export function initNavigation(user, onLogout) {
   updateAuthShell(user);
   initTheme();
   initMotion();
+  initScrollNavigation(header);
   const downloads = document.getElementById("downloads");
   initInstall(downloads);
   const theme = header.querySelector("[data-theme-toggle]");

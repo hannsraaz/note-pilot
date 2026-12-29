@@ -11,12 +11,13 @@ self.addEventListener("fetch", event => {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Offline | NotePilot</title>
     <style>
-      :root { color-scheme: light dark; font: 17px/1.5 system-ui, sans-serif; }
+      @font-face { font-family: Poppins; src: url("./assets/fonts/Poppins-Regular.ttf"); font-display: swap; }
+      :root { color-scheme: light dark; font: 17px/1.5 Poppins, system-ui, sans-serif; }
       body { min-height: 100vh; margin: 0; display: grid; place-items: center; }
       main { max-width: 26rem; padding: 2rem; }
       h1 { letter-spacing: -.04em; }
       a { display: inline-block; padding: .7rem 1.3rem; border-radius: 2rem;
-          background: #405e89; color: white; text-decoration: none; }
+          background: #0088FF; color: #000; text-decoration: none; }
     </style></head>
     <body><main><strong>NotePilot</strong><h1>You're offline</h1>
       <p>Reconnect to the internet to open the library and your notes.</p>
