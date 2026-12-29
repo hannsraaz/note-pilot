@@ -103,10 +103,10 @@ export function initNavigation(user, onLogout) {
       <a class="button button-primary" href="./downloads/NotePilot-Setup.exe?v=2.5.0" download="NotePilot-Setup.exe">Download for Windows</a>
     </section>
     <section class="download-android">
-      <h3>Android 8.0+ · v1.4.0</h3>
-      <img src="./assets/android-apk.png?v=1.4.0" width="120" height="120" alt="Scan to download the Android APK" loading="lazy">
-      <p>Open the APK to install. Sign in with Google or email and reopen PDFs offline.</p>
-      <a class="button button-primary" href="./downloads/NotePilot-Android.apk?v=1.4.0" download="NotePilot-Android.apk">Download Android APK</a>
+      <h3>Android 8.0+ · v1.5.0</h3>
+      <img src="./assets/android-apk.png?v=1.5.0" width="120" height="120" alt="Scan to download the Android APK" loading="lazy">
+      <p>Open the APK to install. Upload multiple PDFs and Google Drive links in one batch.</p>
+      <a class="button button-primary" href="./downloads/NotePilot-Android.apk?v=1.5.0" download="NotePilot-Android.apk">Download Android APK</a>
     </section>
   </dialog>
   <dialog class="glass" data-refract id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
