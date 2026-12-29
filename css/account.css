@@ -52,7 +52,7 @@
 .lead { font-size: 1rem; margin-bottom: 1.6rem; }
 #uploadForm { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 1.5rem; }
 .file-column, .details { display: grid; gap: 1.2rem; min-width: 0; }
-.details, .preview { padding: clamp(1.2rem,2.5vw,2rem); }
+.details, .preview, .drive-source { padding: clamp(1.2rem,2.5vw,2rem); }
 .details h2, .preview h2 { font-size: 1.24rem; }
 .dropzone { width: 100%; background: var(--accent-fill); border: 1.5px dashed var(--primary); padding: 2.6rem 1rem; gap: .85rem; }
 .dropzone:is(:hover,.is-dragover) { background: color-mix(in srgb,var(--primary) 16%,var(--bg-elevated)); border-color: var(--primary); }
@@ -102,3 +102,10 @@
   .tab-button, .segments button { padding-inline: .4rem; font-size: var(--caption-size); }
   .input-group :is(input,select,textarea) { font-size: 1rem; }
 }
+
+.drive-source { display: grid; gap: .8rem; min-width: 0; }
+.drive-source small, #singleName { color: var(--text-secondary); overflow-wrap: anywhere; }
+#singleSource:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+#singleSource[hidden], #bulkFiles[hidden], #driveSource[hidden], #uploadForm label[hidden] { display: none; }
+#pdfList .input-group { min-width: 0; overflow-wrap: anywhere; }
+#pdfList .button, #removeSingle { padding-inline: .5rem; }

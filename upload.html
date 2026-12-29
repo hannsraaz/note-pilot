@@ -24,7 +24,7 @@
   <header class="np-topbar glass" data-refract id="siteHeader"></header>
   <main class="workspace" hidden>
     <h1>Upload notes</h1>
-    <p class="lead">Share one or more PDFs with students in your semester.</p>
+    <p class="lead">Choose PDFs, paste public Google Drive links, or combine both in one batch.</p>
     <form id="uploadForm">
       <div class="file-column">
         <input id="pdfFile" name="pdfFile" type="file" accept="application/pdf" multiple hidden>
@@ -34,6 +34,13 @@
           <span id="chooseFile">Choose files</span>
           <small>PDF only · Up to 25 MB each</small>
         </button>
+        <section class="card glass panel drive-source" data-refract id="driveSource">
+          <label class="input-group"><span>Google Drive links</span>
+            <textarea id="driveLinks" rows="3" spellcheck="false" placeholder="Paste one PDF link per line" aria-describedby="driveHint"></textarea>
+          </label>
+          <small id="driveHint">Set each PDF to “Anyone with the link” in Drive. The original stays in your Drive.</small>
+          <button id="addLinks" type="button" class="button button-secondary">Add links</button>
+        </section>
         <section class="card preview glass panel" data-refract>
           <h2>Library preview</h2>
           <div class="preview-cover">
@@ -52,6 +59,7 @@
       </div>
       <section class="card details glass panel" data-refract>
         <h2>Note details</h2>
+        <div id="singleSource" hidden><span id="singleName"></span><button type="button" class="button button-ghost" id="removeSingle">Remove</button></div>
         <section id="bulkFiles" hidden>
           <h3>One note per PDF</h3>
           <p>Review each title. Other details apply to all PDFs. Keep this tab open until publishing finishes.</p>
@@ -62,7 +70,7 @@
                 <span></span>
                 <input type="text" required pattern=".*\S.*" placeholder="Note title">
               </label>
-              <div role="status">Ready</div>
+              <div><div role="status">Ready</div><button class="button button-ghost" type="button">Remove</button></div>
             </div>
           </template>
         </section>
@@ -90,7 +98,8 @@
         <label class="input-group"><span>Tags (optional)</span>
           <input name="tags" placeholder="midterm, revision, unit 1">
         </label>
-        <p class="sharing">Each PDF will be saved in Google Drive. Anyone with the link can view it.</p>
+        <p class="sharing">Local PDFs upload to Google Drive. Anyone with the link can read the PDFs you share.</p>
+        <a id="newBatch" href="./upload.html" hidden>Start another batch</a>
         <div class="publish">
           <a href="./dashboard.html">Cancel</a>
           <button class="button button-primary" type="submit">Publish notes</button>

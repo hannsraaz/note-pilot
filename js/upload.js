@@ -1,3 +1,4 @@
+import { driveId, driveMetadata } from "./modules/drive-link.js";
 import { initShellPage, showToast } from "./modules/app.js";
 import { getBranch } from "./modules/constants.js";
 import { createNoteRecord, renderBranchFields } from "./modules/notes.js";
@@ -46,41 +47,97 @@ function updatePreview() {
 
 form.addEventListener("input", updatePreview);
 
+function renderQueue() {
+  const bulk = files.length > 1;
+  const first = files[0];
+  titleInput.disabled = bulk;
+  titleInput.parentElement.hidden = bulk;
+  bulkFiles.hidden = !bulk;
+  pdfList.replaceChildren();
+  qs("#uploadStatus").hidden = true;
+  qs("#singleSource").hidden = !first || bulk;
+  qs("#singleName").textContent = first?.name || "";
+  if (!bulk) {
+    titleInput.value = first?.title.value || "";
+    if (first) first.title = titleInput;
+  } else {
+    for (const item of files) {
+      const row = qs("#pdfRow").content.firstElementChild.cloneNode(true);
+      const title = row.querySelector("input");
+      row.querySelector("span").textContent = item.name;
+      title.value = item.title.value;
+      item.title = title;
+      item.status = row.querySelector('[role="status"]');
+      row.querySelector("button").onclick = () => removeItem(item);
+      pdfList.append(row);
+    }
+  }
+  const count = files.filter(item => item.file).length;
+  fileNameLabel.textContent = count ? `${count} PDF${count === 1 ? "" : "s"} selected` : "Drop PDFs here";
+  qs("#chooseFile").textContent = count ? "Add more files" : "Choose files";
+  qs("#previewSize").textContent = first?.file ? "PDF · " + summarizeFileSize(first.file.size) : first ? "Google Drive" : "PDF";
+  qs(".preview h2").textContent = bulk ? "First note preview" : "Library preview";
+  submitButton.textContent = bulk ? `Publish ${files.length} notes` : "Publish notes";
+  updateProgress(0);
+  updatePreview();
+}
+
+function removeItem(item) {
+  if (uploading || completed) return;
+  files = files.filter(entry => entry !== item);
+  renderQueue();
+}
+
+function appendItems(items) {
+  if (uploading || completed) return;
+  const keys = new Set(files.map(item => item.key));
+  for (const item of items) {
+    if (keys.has(item.key)) {
+      showToast("That PDF or link is already in the list.", "error");
+      return;
+    }
+    keys.add(item.key);
+  }
+  if (!files.length && titleInput.value.trim()) items[0].title.value = titleInput.value;
+  files.push(...items);
+  renderQueue();
+}
+
 function selectFiles(selection) {
   if (uploading || !selection?.length) return;
   const selected = Array.from(selection);
-  const invalid = selected.find(file => file.type !== "application/pdf" || file.size > 25 * 1024 * 1024);
-  if (invalid) {
-    setStorageStatus("Selection unchanged", `${invalid.name} must be a PDF up to 25 MB. Choose the files again.`);
-    showToast("Choose only PDFs up to 25 MB each.", "error");
+  if (selected.some(file => file.type !== "application/pdf" || !file.size || file.size > 25 * 1024 * 1024)) {
+    showToast("Choose nonempty PDFs up to 25 MB each.", "error");
     return;
   }
-
-  completed = 0;
-  updateProgress(0);
-  const bulk = selected.length > 1;
-  bulkFiles.hidden = !bulk;
-  titleInput.disabled = bulk;
-  titleInput.parentElement.hidden = bulk;
-  qs("#uploadStatus").hidden = true;
-  submitButton.disabled = false;
-  submitButton.textContent = bulk ? `Upload ${selected.length} notes` : "Publish notes";
-  fileNameLabel.textContent = bulk ? selected.length + ' PDFs selected' : selected[0].name;
-  qs("#chooseFile").textContent = bulk ? "Change files" : "Change file";
-  qs("#previewSize").textContent = "PDF · " + summarizeFileSize(selected[0].size);
-  qs(".preview h2").textContent = bulk ? "First note preview" : "Library preview";
-  pdfList.replaceChildren();
-  files = selected.map(file => {
-    if (!bulk) return { file, title: titleInput };
-    const row = qs("#pdfRow").content.firstElementChild.cloneNode(true);
-    const title = row.querySelector("input");
-    row.querySelector("span").textContent = `Title for ${file.name} · ${summarizeFileSize(file.size)}`;
-    title.value = file.name.replace(/\.pdf$/i, "").trim();
-    pdfList.append(row);
-    return { file, title, status: row.querySelector('[role="status"]') };
-  });
-  updatePreview();
+  appendItems(selected.map(file => ({
+    file, name: file.name, key: `file:${file.name}:${file.size}:${file.lastModified}`,
+    title: { value: file.name.replace(/\.pdf$/i, "").trim() }
+  })));
 }
+
+const driveLinks = qs("#driveLinks");
+function addLinks() {
+  const links = driveLinks.value.trim().split(/\r?\n/).map(line => line.trim());
+  const items = links.map(link => {
+    const id = driveId(link);
+    return id && { id, key: "drive:" + id, name: "Drive · " + id, title: { value: "" } };
+  });
+  const invalid = items.findIndex(item => !item);
+  if (invalid !== -1) {
+    driveLinks.focus();
+    showToast(`Enter a Google Drive file link on line ${invalid + 1}.`, "error");
+    return;
+  }
+  const before = files.length;
+  appendItems(items);
+  if (files.length > before) {
+    driveLinks.value = "";
+    files[before].title.focus();
+  }
+}
+qs("#addLinks").onclick = addLinks;
+qs("#removeSingle").onclick = () => removeItem(files[0]);
 
 function wireDropzone() {
   dropzone.addEventListener("click", () => fileInput.click());
@@ -108,47 +165,6 @@ fileInput?.addEventListener("change", () => {
   fileInput.value = "";
 });
 
-async function uploadBatch(details) {
-  while (completed < files.length) {
-    const item = files[completed];
-    const position = `${completed + 1} of ${files.length}`;
-    setStorageStatus(`Publishing ${position}`, item.file.name);
-    submitButton.textContent = `Publishing ${position}…`;
-    try {
-      // Keep the Drive result on a failed metadata write so retry reuses the file.
-      if (!item.uploadMeta) {
-        item.status.textContent = "Uploading…";
-        item.uploadMeta = await uploadPdfToStorage(item.file, activeUser, {
-          onProgress: value => updateProgress(Math.floor((completed * 100 + value * 0.9) / files.length))
-        });
-      }
-      item.status.textContent = "Saving…";
-      const id = await createNoteRecord({ ...details, title: item.title.value.trim() }, item.uploadMeta, activeUser);
-      const link = document.createElement("a");
-      link.href = `./note.html?id=${encodeURIComponent(id)}`;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = "View note";
-      item.status.replaceChildren(link);
-      item.title.disabled = true;
-      completed++;
-      updateProgress(Math.floor(completed * 100 / files.length));
-    } catch (error) {
-      item.status.textContent = "Paused";
-      const check = item.uploadMeta ? "Check your dashboard in another tab before retrying to avoid a duplicate note." :
-        "Check Drive for a partial upload before retrying.";
-      setStorageStatus(`Paused at ${position}`, `${item.file.name}: ${error.message} ${check}`);
-      submitButton.textContent = "Retry and continue";
-      showToast(`Upload paused at ${position}. ${check}`, "error");
-      return;
-    }
-  }
-  submitButton.disabled = true;
-  submitButton.textContent = "All notes published";
-  setStorageStatus("Upload complete", `${completed} notes published. Choose more PDFs to start another upload.`);
-  showToast(`${completed} notes published.`, "success");
-}
-
 form?.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (uploading || submitButton.disabled) return;
@@ -158,9 +174,13 @@ form?.addEventListener("submit", async (event) => {
     return;
   }
 
+  if (driveLinks.value.trim()) {
+    addLinks();
+    return;
+  }
   if (!files.length) {
     dropzone.focus();
-    showToast("Choose a PDF file before uploading.", "error");
+    showToast("Choose a PDF or add a Drive link.", "error");
     return;
   }
 
@@ -179,54 +199,67 @@ form?.addEventListener("submit", async (event) => {
     description: String(formData.get("description") || ""),
     tags: parseTags(String(formData.get("tags") || ""))
   };
-  let uploadMeta = null;
-
+  const locked = form.querySelectorAll(".details, #dropzone, #pdfFile, #driveSource");
   uploading = true;
-  // Keep the live status region available while preventing duplicate edits.
-  const locked = form.querySelectorAll(".details, #dropzone, #pdfFile");
   locked.forEach(element => { element.inert = true; });
   submitButton.setAttribute("aria-busy", "true");
   try {
-    if (files.length > 1) {
-      await uploadBatch(details);
-      return;
-    }
-    setStorageStatus("Uploading PDF", "Keep this page open while your file uploads.");
-    updateProgress(4);
-
-    uploadMeta = await uploadPdfToStorage(files[0].file, activeUser, {
-      onProgress: (value) => updateProgress(Math.max(4, Math.round(value * .9)))
-    });
-
-    updateProgress(92);
-    setStorageStatus("Publishing notes", "Adding your PDF to the library.");
-
-    const noteId = await createNoteRecord(
-      { ...details, title: String(formData.get("title") || "") },
-      uploadMeta,
-      activeUser
-    );
-
-    updateProgress(100);
-    setStorageStatus("Upload complete", "Your note is live and ready to be opened from the library.");
-    showToast("Note uploaded successfully.", "success");
-    window.location.href = `./note.html?id=${noteId}`;
-  } catch (error) {
-    if (uploadMeta?.storagePath) {
-      try {
-        await deletePdfFromStorage(uploadMeta.storagePath);
-      } catch (cleanupError) {
-        showToast(cleanupError.message, "error");
+    while (completed < files.length) {
+      const item = files[completed];
+      const position = `${completed + 1} of ${files.length}`;
+      const title = item.title.value.trim();
+      setStorageStatus(`Publishing ${position}`, title);
+      submitButton.textContent = `Publishing ${position}…`;
+      if (item.status) item.status.textContent = "Publishing…";
+      if (item.id) {
+        item.uploadMeta = driveMetadata(item.id, title);
+      } else if (!item.uploadMeta) {
+        item.uploadMeta = await uploadPdfToStorage(item.file, activeUser, {
+          onProgress: value => updateProgress(Math.floor((completed * 100 + value * .9) / files.length))
+        });
       }
+      if (files.length === 1) updateProgress(92);
+      const id = await createNoteRecord({ ...details, title }, item.uploadMeta, activeUser);
+      completed++;
+      item.title.disabled = true;
+      updateProgress(Math.floor(completed * 100 / files.length));
+      if (files.length === 1) {
+        window.location.href = `./note.html?id=${encodeURIComponent(id)}`;
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = `./note.html?id=${encodeURIComponent(id)}`;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "View note";
+      item.status.replaceChildren(link);
     }
-
-    setStorageStatus("Upload failed", error.message);
-    showToast(error.message, "error");
+    submitButton.disabled = true;
+    submitButton.textContent = "All notes published";
+    setStorageStatus("Published", `${completed} notes added to the library.`);
+    qs("#newBatch").hidden = false;
+  } catch (error) {
+    const item = files[completed];
+    if (item.status) item.status.textContent = "Paused";
+    if (files.length === 1 && item.file && item.uploadMeta?.storagePath) {
+      const warning = await deletePdfFromStorage(item.uploadMeta.storagePath);
+      if (warning) showToast(warning, "error");
+      item.uploadMeta = null;
+    }
+    const message = error.message + (item.uploadMeta ? " Check your dashboard before retrying to avoid duplicates." : "");
+    setStorageStatus(`Paused at ${completed + 1} of ${files.length}`, message);
+    submitButton.textContent = "Retry and continue";
+    showToast(message, "error");
   } finally {
     uploading = false;
     locked.forEach(element => { element.inert = false; });
     submitButton.removeAttribute("aria-busy");
-    if (files.length === 1) submitButton.textContent = "Publish notes";
+    if (completed) {
+      dropzone.disabled = true;
+      dropzone.hidden = true;
+      qs("#driveSource").hidden = true;
+      pdfList.querySelectorAll("button").forEach(button => { button.hidden = true; });
+    }
   }
 });
 

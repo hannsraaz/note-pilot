@@ -229,6 +229,7 @@ export async function uploadPdfToStorage(file, user, { onProgress } = {}) {
 // A rejected note deletion must never reach the permanent Drive operation.
 export async function deletePublishedNote(note, userId) {
   await deleteNoteRecord(note.id, userId);
+  if (note.storageProvider === "google-drive-link") return null;
   return deletePdfFromStorage(note.storagePath, note.storageProvider);
 }
 

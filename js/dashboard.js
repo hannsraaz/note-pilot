@@ -122,7 +122,8 @@ qs("#uploadsGrid")?.addEventListener("click", async (event) => {
   }
 
   if (button.dataset.noteAction === "delete") {
-    const confirmed = window.confirm("Delete this note? After the note is removed, NotePilot will try to permanently delete its PDF from Google Drive.");
+    const linked = note.storageProvider === "google-drive-link";
+    const confirmed = window.confirm(linked ? "Remove this note? The original PDF will stay in Google Drive." : "Delete this note? After the note is removed, NotePilot will try to permanently delete its PDF from Google Drive.");
 
     if (!confirmed) {
       return;
@@ -135,7 +136,7 @@ qs("#uploadsGrid")?.addEventListener("click", async (event) => {
       if (warning) {
         showToast(`Note deleted. ${warning} Check the file in Drive.`, "error");
       } else {
-        showToast("Note and PDF deleted.", "success");
+        showToast(linked ? "Note removed. The Drive PDF is unchanged." : "Note and PDF deleted.", "success");
       }
       try {
         await loadDashboard(activeUser);

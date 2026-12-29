@@ -151,7 +151,7 @@ async function deletionSetup(t, steps, driveAccess = true) {
   });
   const storage = await import('../../js/modules/storage.js');
   if (driveAccess) storage.setGoogleDriveToken('drive-test');
-  return { ...context, remove: () => storage.deletePublishedNote(published, 'student') };
+  return { ...context, remove: (record = published) => storage.deletePublishedNote(record, 'student') };
 }
 
 test('confirmed Firestore deletion precedes the matching Drive DELETE and keeps the success response', async t => {
@@ -256,4 +256,24 @@ test('legacy Drive links still open, download and preview like current ones', ()
   assert.deepEqual(legacy, { provider: 'google-drive', openUrl: links.fileUrl,
     downloadUrl: links.downloadUrl, previewUrl: links.previewUrl });
   assert.deepEqual(getNoteFileLinks({ storageProvider: 'google-drive', ...links }), legacy);
+});
+
+test('Drive links accept file URLs only and leave the original PDF intact on note removal', async t => {
+  const { driveId, driveMetadata } = await import('../../js/modules/drive-link.js');
+  const id = 'example_12345';
+  for (const url of [
+    'https://drive.google.com/file/d/example_12345/view?usp=sharing',
+    'https://drive.google.com/open?id=example_12345',
+    'https://drive.google.com/uc?export=download&id=example_12345'
+  ]) assert.equal(driveId(url), id);
+  for (const url of [
+    'https://drive.google.com.example.org/file/d/example_12345/view',
+    'https://drive.google.com/drive/folders/example_12345',
+    'https://drive.google.com/open?id=bad', 'not a link'
+  ]) assert.equal(driveId(url), null);
+  const meta = driveMetadata(id, 'Algebra');
+  assert.equal(meta.downloadUrl, 'https://drive.google.com/uc?export=download&id=example_12345');
+  const { remove, requests } = await deletionSetup(t, [lookup, readNote, noComments, removeNote]);
+  assert.equal(await remove({ id: 'n', ...meta }), null);
+  assert.equal(requests.length, 4);
 });
