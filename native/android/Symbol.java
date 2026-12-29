@@ -29,7 +29,20 @@ final class Symbol extends View {
         case "file":line(c,5,2,14,2,20,8,20,22,5,22,5,2);line(c,14,2,14,8,20,8);break;
         case "download":line(c,12,3,12,15);line(c,7,10,12,15,17,10);line(c,3,16,3,21,21,21,21,16);break;
         case "menu":for(int y=5;y<=19;y+=7)line(c,3,y,21,y);break;
-        case "theme":c.drawCircle(12,12,5,pen);for(int i=0;i<8;i++){line(c,12,1,12,3);c.rotate(45,12,12);}break;
+        case "terms":for(int i=0;i<4;i++){int x=3+10*(i%2),y=3+10*(i/2);c.drawRoundRect(x,y,x+7,y+7,2,2,pen);}break;
+        case "library":line(c,4,4,4,20);line(c,9,4,9,20);line(c,14,4,20,20);break;
+        case "upload":line(c,12,16,12,3);line(c,7,8,12,3,17,8);line(c,3,16,3,21,21,21,21,16);break;
+        case "branch":line(c,6,6,6,18);line(c,6,13,18,8,18,6);c.drawCircle(6,4,2,pen);c.drawCircle(6,20,2,pen);c.drawCircle(18,4,2,pen);break;
+        case "bookmark":line(c,5,3,19,3,19,21,12,16,5,21,5,3);break;
+        case "refresh":c.drawArc(3,3,21,21,-38,298,false,pen);line(c,20,3,20,8,15,8);break;
+        case "glass":c.drawCircle(9,12,7,pen);c.drawCircle(15,12,7,pen);break;
+        case "theme":
+            if(!((Screen)getContext()).dark){
+                Path moon=new Path();
+                moon.moveTo(10,3);moon.cubicTo(5,16,18,17,21,14);moon.cubicTo(16,27,-3,13,10,3);
+                c.drawPath(moon,pen);break;
+            }
+            c.drawCircle(12,12,5,pen);for(int i=0;i<8;i++){line(c,12,1,12,3);c.rotate(45,12,12);}break;
         case "search":c.drawCircle(10,10,6,pen);line(c,15,15,21,21);break;
         case "account":c.drawCircle(12,7,4,pen);c.drawArc(4,14,20,26,180,180,false,pen);break;
         }

@@ -1,6 +1,5 @@
 package io.github.hannsraaz.notepilot;
 
-import android.app.AlertDialog;
 import android.graphics.drawable.Drawable;
 import android.os.CancellationSignal;
 import android.text.InputType;
@@ -39,20 +38,23 @@ final class GoogleLogin {
             EditText input = screen.input("ABCDE FGHJK", "", InputType.TYPE_CLASS_TEXT |
                     InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, false);
             input.setSingleLine(true);
-            AlertDialog prompt = new AlertDialog.Builder(screen, screen.dark ?
-                    android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("Sign in on Windows")
-                .setMessage("Enter the code shown on your own PC. Never use a code someone sent you.")
-                .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Check code", null).show();
-            prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            Screen.Sheet prompt = screen.new Sheet("Sign in on Windows");
+            prompt.explain("Enter the code shown on your own PC. Never use a code someone sent you.");
+            screen.add(prompt.body,input,0);
+            android.widget.TextView error=screen.text("",14,false);
+            error.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            screen.add(prompt.body,error,0);
+            screen.add(prompt.body,screen.button("Check code",true,button -> {
                 String code = input.getText().toString().toUpperCase(Locale.ROOT).replaceAll("[\\s-]", "");
                 if (!code.matches("[A-HJ-NP-Z2-9]{10}")) {
-                    input.setError("Enter all 10 characters.");
+                    error.setText("Enter all 10 characters.");
                     return;
                 }
                 prompt.dismiss();
                 begin(code);
-            });
+            }),0);
+            screen.add(prompt.body,screen.button("Cancel",false,b->prompt.cancel()),0);
+            prompt.present();
         });
     }
 
@@ -79,14 +81,9 @@ final class GoogleLogin {
                 screen.runOnUiThread(() -> {
                     if (!active()) return;
                     if (code == null) { pick(client,null,null); return; }
-                    new AlertDialog.Builder(screen,screen.dark ? android.R.style.Theme_Material_Dialog_Alert :
-                            android.R.style.Theme_Material_Light_Dialog_Alert)
-                        .setTitle("Approve this PC?")
-                        .setMessage("Check that NotePilot on your PC shows "+code.substring(0,5)+" "+code.substring(5)+
-                            ". The Google account you choose will sign in on that PC. Your phone account stays the same.")
-                        .setNegativeButton("Cancel",(d,i)->finish(null))
-                        .setOnCancelListener(d->finish(null))
-                        .setPositiveButton("Choose account",(d,i)->pick(client,code,nonce)).show();
+                    screen.confirm("Approve this PC?","Check that NotePilot on your PC shows "+code.substring(0,5)+" "+code.substring(5)+
+                            ". The Google account you choose will sign in on that PC. Your phone account stays the same.",
+                        "Choose account",()->pick(client,code,nonce),()->finish(null));
                 });
             } catch (Exception e) {
                 finish(code==null ? "Unable to reach NotePilot. Check your connection." :

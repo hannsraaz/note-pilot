@@ -39,6 +39,38 @@
    <Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/>
    <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
+  <Style TargetType="CheckBox">
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+    <StackPanel Orientation="Horizontal" Background="Transparent">
+     <Border Name="Tick" Width="20" Height="20" BorderThickness="1" CornerRadius="7"
+             Background="{DynamicResource Inset}" BorderBrush="{DynamicResource Accent}" Margin="0,2,7,2">
+      <Path Name="Check" Visibility="Hidden" Stroke="White" StrokeThickness="2" StrokeLineJoin="Round"
+            HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,5 L4,9 L11,0"/>
+     </Border>
+     <ContentPresenter VerticalAlignment="Center"/>
+    </StackPanel>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsChecked" Value="True">
+      <Setter TargetName="Tick" Property="Background" Value="#405E89"/>
+      <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+     </Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tick" Property="BorderThickness" Value="2"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBoxItem">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+    <Border Name="Option" Background="Transparent" Margin="0,2" CornerRadius="14" Padding="12,9">
+     <ContentPresenter/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="Option" Property="Background" Value="{DynamicResource Inset}"/></Trigger>
+     <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="#655B759E"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="ComboBox">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="MinHeight" Value="44"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
@@ -46,7 +78,10 @@
      <g:Glass Style="{StaticResource {x:Type g:Glass}}" Background="{DynamicResource Inset}" Padding="14,0"><TextBlock Text="{TemplateBinding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></g:Glass>
      <ToggleButton Focusable="False" Opacity="0" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
      <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True">
-      <Border Background="{DynamicResource Solid}" Padding="10" CornerRadius="12"><ScrollViewer MaxHeight="310"><ItemsPresenter/></ScrollViewer></Border>
+      <Border Background="{DynamicResource Solid}" BorderBrush="#70A8C5E6" BorderThickness="1" Padding="7" CornerRadius="19"
+              MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+       <ScrollViewer MaxHeight="310" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+      </Border>
      </Popup>
     </Grid>
    </ControlTemplate></Setter.Value></Setter>

@@ -195,12 +195,7 @@ public class Account extends Screen {
         return box;
     }
 
-    void choose(String title, String[] choices, java.util.function.Consumer<String> select) {
-        new AlertDialog.Builder(this, dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle(title)
-                .setItems(choices, (d, i) -> select.accept(choices[i]))
-                .show();
-    }
+
 
     void topBar(String title, String rightLabel, View.OnClickListener rightClick) {
         LinearLayout bar = stack(false);
@@ -461,11 +456,8 @@ public class Account extends Screen {
     }
 
     void confirmDelete(JSONObject n) {
-        new AlertDialog.Builder(this, dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("Delete note")
-                .setMessage("Delete \"" + n.optString("title") + "\" from NotePilot?\n\n"+("cloudflare-do".equals(n.optString("storageProvider"))?"The uploaded PDF will also be deleted.":"The original file will remain in Google Drive."))
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Delete", (d, w) -> worker.execute(() -> {
+        confirm("Delete note","Delete \"" + n.optString("title") + "\" from NotePilot?\n\n"+("cloudflare-do".equals(n.optString("storageProvider"))?"The uploaded PDF will also be deleted.":"The original file will remain in Google Drive."),
+                "Delete", () -> worker.execute(() -> {
                     try {
                         api(this, "DELETE", "/api/notes/" + URLEncoder.encode(n.optString("id"), "UTF-8"), null, true);
                         runOnUiThread(() -> {
@@ -475,7 +467,7 @@ public class Account extends Screen {
                     } catch (Exception e) {
                         runOnUiThread(() -> message(e.getMessage()));
                     }
-                })).show();
+                }),null);
     }
 
     static JSONObject uploadPdf(Context c, android.net.Uri uri, String displayName, JSONObject note) throws Exception {
@@ -609,6 +601,7 @@ public class Account extends Screen {
             CheckBox cb = new CheckBox(this);
             cb.setText(BRANCHES[i]);
             cb.setTextColor(ink);
+            cb.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
             cb.setChecked(branchSet.contains(BRANCHES[i]));
             branchChecks[i] = cb;
             add(branchRow, cb, 1);

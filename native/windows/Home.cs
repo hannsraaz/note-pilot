@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using NotePilot;
 
@@ -44,6 +45,11 @@ partial class Pilot {
         Btn("Find").Click+=delegate{Go("Library");search.Focus();};
         Btn("Close").Click+=delegate{Close();};
         window.PreviewKeyDown+=(sender,e)=>{
+            if(cancelDelete!=null){
+                if(e.Key==Key.Escape){cancelDelete();e.Handled=true;}
+                if(e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control)e.Handled=true;
+                return;
+            }
             if(e.Key==Key.Escape){Close();CloseAccount();}
             if(e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control){Close();CloseAccount();Go("Library");search.Focus();e.Handled=true;}
         };
@@ -56,12 +62,70 @@ partial class Pilot {
         };
         list.SizeChanged+=delegate{UpdateCards();};
         page.ScrollChanged+=delegate{UpdateCards();Glass.Redraw(page);};
-        Btn("Theme").Click+=delegate{
-            Theme(!dark);
-            try{Store("dark.json",dark);}catch(IOException){}
+        var toggle=Btn("Theme");
+        Point? pressed=null;
+        toggle.PreviewMouseLeftButtonDown+=(sender,e)=>pressed=e.GetPosition(stage);
+        toggle.PreviewKeyDown+=delegate{pressed=null;};
+        toggle.Click+=delegate{
+            var center=toggle.TranslatePoint(new Point(toggle.ActualWidth/2,toggle.ActualHeight/2),stage);
+            SwitchTheme(pressed??center);
+            pressed=null;
         };
         Theme(Load("dark.json",false));Home();
     }
+    Image inkOverlay;
+    // Reuse the site's 200-unit silhouette, droplets and easing curve.
+    static Geometry InkShape(){
+        var ink=new GeometryGroup{FillRule=FillRule.Nonzero};
+        ink.Children.Add(Geometry.Parse("M99 14C115 16 117 3 122 6S119 18 130 19Q149 26 165 10C169 9 170 13 166 17Q145 37 164 42C175 47 190 36 186 46S171 53 176 63C184 76 186 75 196 73Q201 74 194 79C180 85 182 91 187 99S178 111 184 121Q187 127 197 131C199 137 180 125 176 136C171 150 190 163 186 167S169 150 158 163Q149 175 158 188C158 192 152 190 149 184Q140 171 127 182C120 189 118 180 111 186S108 200 103 199S104 181 90 185C79 193 77 177 65 182Q56 185 51 195C45 197 54 183 51 176C42 163 30 178 27 174S46 160 31 151Q23 149 11 157C5 156 12 151 17 148Q31 139 16 128C7 122 22 116 11 109S-1 104 2 101Q21 100 14 85C10 74 23 74 19 62Q16 57 3 50C1 44 14 52 21 53Q35 52 28 35C28 26 40 45 50 29Q55 22 45 10C43 3 50 6 54 13Q64 29 74 17C79 10 86 22 91 8Q95 -3 96 7Z"));
+        double[] drops={100,100,82,10,70,4,4,65,1.5,34,21,3,71,8,5,136,9,2,176,29,5,188,22,2,193,110,4,185,146,3,169,177,5,128,193,3,77,194,3,36,185,4,6,135,5};
+        for(int i=0;i<drops.Length;i+=3)
+            ink.Children.Add(new EllipseGeometry(new Point(drops[i],drops[i+1]),drops[i+2],drops[i+2]));
+        ink.Freeze();
+        return ink;
+    }
+    static readonly Geometry inkShape=InkShape();
+
+    void SwitchTheme(Point origin){
+        if(inkOverlay!=null)return;
+        double w=stage.ActualWidth,h=stage.ActualHeight;
+        RenderTargetBitmap snapshot=null;
+        if(SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast && w>0 && h>0 && w*h<10000000){
+            try{
+                snapshot=new RenderTargetBitmap((int)Math.Ceiling(w),(int)Math.Ceiling(h),96,96,PixelFormats.Pbgra32);
+                snapshot.Render(stage);
+                snapshot.Freeze();
+            }catch(OutOfMemoryException){snapshot=null;}
+            catch(InvalidOperationException){snapshot=null;}
+        }
+        Theme(!dark);
+        try{Store("dark.json",dark);}catch(IOException){}
+        if(snapshot==null)return;
+
+        // Cut a growing hole in one frozen frame. The live scene below is already themed.
+        var scale=new ScaleTransform(.001,.001,100,100);
+        var move=new TransformGroup();
+        move.Children.Add(scale);
+        move.Children.Add(new TranslateTransform(origin.X-100,origin.Y-100));
+        var hole=new GeometryGroup{FillRule=FillRule.Nonzero,Transform=move};
+        hole.Children.Add(inkShape);
+        inkOverlay=new Image{
+            Source=snapshot,Stretch=Stretch.Fill,IsHitTestVisible=false,
+            Clip=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(0,0,w,h)),hole)
+        };
+        Panel.SetZIndex(inkOverlay,100);
+        stage.Children.Add(inkOverlay);
+        var grow=new DoubleAnimationUsingKeyFrames();
+        grow.KeyFrames.Add(new SplineDoubleKeyFrame(3.5*Math.Max(w,h)/200,
+            KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(950)),new KeySpline(.32,.65,.38,1)));
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty,grow);
+        grow.Completed+=delegate{
+            stage.Children.Remove(inkOverlay);
+            inkOverlay=null;
+        };
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty,grow);
+    }
+
     void Theme(bool value){
         dark=value;
         Btn("Theme").Content=dark?"☾":"☼";

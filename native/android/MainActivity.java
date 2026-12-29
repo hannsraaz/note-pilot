@@ -60,12 +60,6 @@ public class MainActivity extends Screen {
         }
     }
     boolean marked(JSONObject n){return bookmarks.getBoolean(n.optString("id"),false);}
-    AlertDialog.Builder dialog(){
-        return new AlertDialog.Builder(this,dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert);
-    }
-    void choose(String title,String[] choices,java.util.function.Consumer<String> select){
-        dialog().setTitle(title).setItems(choices,(d,i)->select.accept(choices[i])).show();
-    }
     boolean inBranch(JSONObject n){
         return branch.equals("All branches")||n.optString("branches").contains("\""+branch+"\"");
     }
@@ -92,9 +86,8 @@ public class MainActivity extends Screen {
         startActivity(new Intent(this,Reader.class).putExtra("url",n.optString("downloadUrl")).putExtra("title",n.optString("title")));
     }
     void details(JSONObject n){
-        Dialog popup=new Dialog(this,dark?android.R.style.Theme_Material_Dialog_NoActionBar:android.R.style.Theme_Material_Light_Dialog_NoActionBar);
-        LinearLayout box=stack(true);box.setPadding(dp(18),dp(18),dp(18),dp(18));
-        lens(box,dark?0xe8192840:0xe8f8f9fc,24);
+        Sheet popup=new Sheet("Note details");
+        LinearLayout box=popup.body;
         add(box,text(n.optString("subject")+" · "+n.optString("semester"),14,false),0);
         add(box,text(n.optString("title"),21,true),0);
         add(box,text(n.optString("description"),15,false),0);
@@ -115,12 +108,7 @@ public class MainActivity extends Screen {
             else target.edit().putBoolean(noteId,add).apply();
             popup.dismiss();filter();
         }),0);
-        add(box,link("Close",v->popup.dismiss()),0);
-        ScrollView scroll=new ScrollView(this);scroll.addView(box);
-        popup.setContentView(scroll);
-        popup.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        popup.show();
-        popup.getWindow().setLayout(Math.min(dp(450),getResources().getDisplayMetrics().widthPixels-dp(32)),-2);
+        popup.present();
     }
     void syncBookmarks(){
         String uid=Account.prefs(this).getString("uid","");
@@ -197,7 +185,7 @@ public class MainActivity extends Screen {
     void go(int index){list.setSelectionFromTop(index,0);}
     void menu(){
         String[] options={"Semesters","Library","Upload","Branch · "+branch,"Saved notes","Refresh",solid?"Use Liquid Glass":"Reduce transparency"};
-        choose("NotePilot",options,item->{
+        choose("NotePilot",options,new String[]{"terms","library","upload","branch","bookmark","refresh","glass"},item->{
             if(item.equals(options[0]))go(1);
             if(item.equals(options[1]))go(2);
             if(item.equals(options[2]))openAccount("upload");
@@ -220,7 +208,15 @@ public class MainActivity extends Screen {
         TextView name=heading("NotePilot",16);name.setSingleLine(true);name.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,2);
         add(brand,name,1);brand.setOnClickListener(v->go(0));add(bar,brand,1);
         bar.addView(icon("search",v->{go(2);search.post(()->{search.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search,0);});}),dp(44),dp(44));
-        bar.addView(icon("theme",v->change("dark",!dark)),dp(44),dp(44));
+        View theme=icon("theme",this::switchTheme);
+        theme.setContentDescription(dark?"Switch to light mode":"Switch to dark mode");
+        theme.setOnTouchListener((v,event)->{
+            if(event.getActionMasked()==MotionEvent.ACTION_UP){
+                touchX=event.getX();touchY=event.getY();
+            }else touchX=touchY=-1;
+            return false;
+        });
+        bar.addView(theme,dp(44),dp(44));
         bar.addView(icon("account",v->openAccount("dashboard")),dp(44),dp(44));
         bar.addView(icon("menu",v->menu()),dp(44),dp(44));
         add(root,bar,0);
@@ -308,6 +304,15 @@ public class MainActivity extends Screen {
     @Override public void onCreate(Bundle data){
         super.onCreate(data);
         bookmarks=getSharedPreferences("saved",MODE_PRIVATE);
+        buildLibrary();
+        if(data!=null){
+            branch=data.getString("branch");semester=data.getString("semester");subject=data.getString("subject");category=data.getString("category");
+            onlySaved=data.getBoolean("saved");search.setText(data.getString("query"));
+            list.setSelectionFromTop(data.getInt("first"),data.getInt("offset"));
+        }
+        update(true);
+    }
+    void buildLibrary(){
         LinearLayout root=screen();toolbar(root);
         list=new ListView(this);list.setItemsCanFocus(true);list.setDivider(null);list.setDividerHeight(dp(8));
         list.setPadding(dp(2),0,dp(2),dp(12));list.setClipToPadding(false);list.setVerticalScrollBarEnabled(false);
@@ -318,12 +323,34 @@ public class MainActivity extends Screen {
             public void onScroll(AbsListView v,int start,int visible,int total){invalidateLenses(v);}
         });
         add(root,list,1);
-        if(data!=null){
-            branch=data.getString("branch");semester=data.getString("semester");subject=data.getString("subject");category=data.getString("category");
-            onlySaved=data.getBoolean("saved");search.setText(data.getString("query"));
-            list.setSelectionFromTop(data.getInt("first"),data.getInt("offset"));
-        }
-        update(true);
+    }
+
+    boolean switching;
+    float touchX=-1,touchY=-1;
+    void switchTheme(View button){
+        if(switching)return;
+        switching=true;
+        FrameLayout host=findViewById(android.R.id.content);
+        int[] pos=new int[2],base=new int[2];
+        button.getLocationInWindow(pos);host.getLocationInWindow(base);
+        float x=pos[0]-base[0]+(touchX<0?button.getWidth()/2f:touchX);
+        float y=pos[1]-base[1]+(touchY<0?button.getHeight()/2f:touchY);
+        touchX=touchY=-1;
+        InkReveal reveal=InkReveal.capture(host,x,y);
+        int first=list.getFirstVisiblePosition(), offset=list.getChildCount()==0?0:list.getChildAt(0).getTop();
+        String query=search.getText().toString();
+        boolean enabled=refresh.isEnabled();
+        list.setAdapter(null);
+        getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("dark",!dark).apply();
+        applyPalette();
+        wall=null;
+        buildLibrary();
+        refresh.setEnabled(enabled);
+        search.setText(query);
+        populate();
+        list.setSelectionFromTop(first,offset);
+        if(reveal==null)switching=false;
+        else reveal.start(findViewById(android.R.id.content),()->switching=false);
     }
     @Override protected void onSaveInstanceState(Bundle b){
         super.onSaveInstanceState(b);

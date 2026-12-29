@@ -13,7 +13,7 @@ final class Glass extends Drawable {
     final float radius;
     final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     final RectF area=new RectF(),hole=new RectF();
-    final int[] point=new int[2];
+    final int[] point=new int[2],origin=new int[2];
     final Matrix matrix=new Matrix();
     Shader glint;
     BitmapShader paper;
@@ -39,7 +39,10 @@ final class Glass extends Drawable {
                 source=screen.wall;
                 paper=new BitmapShader(source,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
             }
-            host.getLocationInWindow(point);
+            // Dialogs have their own window. Sample the activity wallpaper in screen coordinates.
+            host.getLocationOnScreen(point);
+            screen.getWindow().getDecorView().getLocationOnScreen(origin);
+            point[0]-=origin[0];point[1]-=origin[1];
             paint.setShader(paper);
             paint.setColor(Color.WHITE);
             for(int i=0;i<=9;i++){

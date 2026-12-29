@@ -520,10 +520,7 @@ partial class Pilot {
                     editBtn.Click+=delegate{RenderEditNote(note);};
                     var delBtn=new Button{Content="Delete",Style=(Style)window.Resources["Link"],Margin=new Thickness(4,0,0,0)};
                     delBtn.Click+=async delegate{
-                        var confirm=MessageBox.Show(window,
-                            "Delete \""+note.title+"\" from NotePilot?\n\n"+(note.storageProvider=="cloudflare-do"?"The uploaded PDF will also be deleted.":"The original file will remain in Google Drive."),
-                            "Delete note",MessageBoxButton.YesNo,MessageBoxImage.Warning);
-                        if(confirm!=MessageBoxResult.Yes)return;
+                        if(!await ConfirmDelete(note))return;
                         try{
                             status.Text="Deleting note…";
                             await ApiAsync<Dictionary<string,object>>("DELETE","/api/notes/"+Uri.EscapeDataString(note.id),null,true);
@@ -589,6 +586,45 @@ partial class Pilot {
 
     string[] ReadSelectedBranches(WrapPanel wrap){
         return wrap.Children.OfType<CheckBox>().Where(c=>c.IsChecked==true).Select(c=>c.Content.ToString()).ToArray();
+    }
+
+    Action cancelDelete;
+    Task<bool> ConfirmDelete(Note note){
+        var result=new TaskCompletionSource<bool>();
+        var shade=new Grid{Background=new SolidColorBrush(Color.FromArgb(120,18,31,54))};
+        var body=new StackPanel();
+        var panel=new Glass{
+            Style=(Style)window.Resources[typeof(Glass)],MaxWidth=440,CornerRadius=new CornerRadius(24),
+            Padding=new Thickness(24),VerticalAlignment=VerticalAlignment.Center,Child=body
+        };
+        panel.SetResourceReference(Border.BackgroundProperty,"Solid");
+        body.Children.Add(HeadingText("Delete note?",22));
+        var title=MutedText(note.title,16);
+        title.MaxHeight=88;title.TextTrimming=TextTrimming.CharacterEllipsis;
+        body.Children.Add(title);
+        body.Children.Add(MutedText(note.storageProvider=="cloudflare-do"?
+            "The uploaded PDF will also be deleted.":"The original file will remain in Google Drive.",14));
+        var row=new UniformGrid{Columns=2,Margin=new Thickness(0,20,0,0)};
+        var cancel=new Button{Content="Cancel",Margin=new Thickness(0,0,6,0)};
+        var delete=new Button{Content="Delete",Style=(Style)window.Resources["Primary"]};
+        row.Children.Add(cancel);row.Children.Add(delete);body.Children.Add(row);
+        shade.Children.Add(panel);
+        var previous=Keyboard.FocusedElement;
+        accountBody.IsEnabled=false;
+        stage.Children.Add(shade);
+        KeyboardNavigation.SetTabNavigation(shade,KeyboardNavigationMode.Cycle);
+        Action<bool> complete=accepted=>{
+            cancelDelete=null;
+            stage.Children.Remove(shade);
+            accountBody.IsEnabled=true;
+            Keyboard.Focus(previous);
+            result.TrySetResult(accepted);
+        };
+        cancelDelete=()=>complete(false);
+        cancel.Click+=delegate{complete(false);};
+        delete.Click+=delegate{complete(true);};
+        cancel.Focus();
+        return result.Task;
     }
 
     void RenderEditNote(Note existing){
