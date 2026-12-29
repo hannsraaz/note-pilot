@@ -10,7 +10,7 @@ Use an email address and password to sign in or create an account. The dashboard
 
 ### Continue with Google
 
-Android 1.3.1 uses the system Credential Manager and Google Play services. The signed package must be registered in the same Google Cloud project as the web client returned by `/api/config`. Register the SHA-1 fingerprint for each new signing certificate before distributing builds.
+Android 1.4.0 uses the system Credential Manager and Google Play services. The signed package must be registered in the same Google Cloud project as the web client returned by `/api/config`. Register the SHA-1 fingerprint for each new signing certificate before distributing builds.
 
 On Windows 2.3, choose **Continue with Google**. Open the profile in NotePilot for Android and choose **Sign in on Windows** from sign-in or the dashboard. Enter the code on your own PC, confirm the displayed code matches, then select the Google account for Windows. Check the email on Windows before saving the session. Never enter a code received from someone else. The Android account stays unchanged.
 
