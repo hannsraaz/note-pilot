@@ -3,7 +3,6 @@ package io.github.hannsraaz.notepilot;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.*;
 import android.view.*;
@@ -183,10 +182,6 @@ public class MainActivity extends Screen {
         super.onActivityResult(code,result,data);
         if(code==42)update(false);
     }
-    void web(String route){
-        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://hannsraaz.github.io/note-pilot/"+route)));}
-        catch(ActivityNotFoundException e){message("Open NotePilot in a browser for this feature.");}
-    }
     Button link(String s,View.OnClickListener click){
         Button b=button(s,false,click);b.setBackground(null);b.setElevation(0);b.setTextColor(accent);
         b.setPadding(dp(6),0,dp(6),0);return b;
@@ -224,7 +219,6 @@ public class MainActivity extends Screen {
         brand.addView(new Symbol(this,"logo"),dp(24),dp(28));
         TextView name=heading("NotePilot",16);name.setSingleLine(true);name.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,2);
         add(brand,name,1);brand.setOnClickListener(v->go(0));add(bar,brand,1);
-        if(getResources().getConfiguration().screenWidthDp>=360)bar.addView(icon("download",v->choose("Get NotePilot",new String[]{"Windows installer","Android APK"},s->web("downloads/"+(s.startsWith("Windows")?"NotePilot-Setup.exe?v=2":"NotePilot-Android.apk")))),dp(44),dp(44));
         bar.addView(icon("search",v->{go(2);search.post(()->{search.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search,0);});}),dp(44),dp(44));
         bar.addView(icon("theme",v->change("dark",!dark)),dp(44),dp(44));
         bar.addView(icon("account",v->openAccount("dashboard")),dp(44),dp(44));

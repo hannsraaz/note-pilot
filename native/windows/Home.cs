@@ -40,14 +40,6 @@ partial class Pilot {
         LoadSession();
         UpdateAccountBadge();
         foreach(string name in new[]{"Upload","UploadNav"})Btn(name).Click+=delegate{OpenAccount("upload");};
-        Btn("Downloads").Click+=delegate{
-            var options=new ContextMenu{PlacementTarget=Btn("Downloads"),Placement=PlacementMode.Bottom};
-            var desktop=new MenuItem{Header="Windows installer"};
-            desktop.Click+=delegate{Web("downloads/NotePilot-Setup.exe?v=2");};
-            var phone=new MenuItem{Header="Android APK"};
-            phone.Click+=delegate{Web("downloads/NotePilot-Android.apk");};
-            options.Items.Add(desktop);options.Items.Add(phone);options.IsOpen=true;
-        };
         Btn("Account").Click+=delegate{OpenAccount("dashboard");};
         Btn("Find").Click+=delegate{Go("Library");search.Focus();};
         Btn("Close").Click+=delegate{Close();};
@@ -89,7 +81,6 @@ partial class Pilot {
         UI<UniformGrid>("Tiles").Columns=stage.ActualWidth<1100?4:8;
         UpdateCards();
         Btn("Find").Content=stage.ActualWidth<1020?"⌕":"⌕  Search notes...    Ctrl K";
-        Btn("Downloads").Visibility=stage.ActualWidth<940?Visibility.Collapsed:Visibility.Visible;
     }
     // Keep the full scroll range, but reuse one viewport of cards plus buffer
     // rows. A circular pool lets overlapping rows keep their bindings on scroll.
@@ -141,7 +132,6 @@ partial class Pilot {
             Canvas.SetTop(card,(index/columns)*CardHeight);
         }
     }
-    void Web(string route){System.Diagnostics.Process.Start("https://hannsraaz.github.io/note-pilot/"+route);}
     void Go(string name){
         window.UpdateLayout();
         page.ScrollToVerticalOffset(page.VerticalOffset+UI<FrameworkElement>(name).TranslatePoint(new Point(),page).Y-96);

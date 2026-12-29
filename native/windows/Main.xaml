@@ -125,7 +125,6 @@
     <Button Name="Semesters" Style="{StaticResource Link}" Content="Semesters"/>
     <Button Name="BrowseNav" Style="{StaticResource Link}" Content="Library"/>
     <Button Name="UploadNav" Style="{StaticResource Link}" Content="Upload"/>
-    <Button Name="Downloads" Style="{StaticResource Link}" Content="Download"/>
     <Button Name="Account" DockPanel.Dock="Right" ToolTip="Account on the website" AutomationProperties.Name="Account" Width="44" Padding="0">
      <Path Stroke="{DynamicResource Ink}" StrokeThickness="1.6" Data="M4,5 A3,3 0 1 0 10,5 A3,3 0 1 0 4,5 M1,16 Q1,11 7,11 Q13,11 13,16"/>
     </Button>
