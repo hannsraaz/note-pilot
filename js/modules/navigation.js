@@ -98,15 +98,15 @@ export function initNavigation(user, onLogout) {
       <button type="button" class="np-icon-btn" aria-label="Close downloads" data-close-download>×</button>
     </div>
     <section class="download-windows">
-      <h3>Windows · v2.5.0</h3>
+      <h3>Windows · v2.7.0</h3>
       <p>Sign in with email or approve Google sign-in in the Android app. Windows may warn you because the installer is unsigned.</p>
-      <a class="button button-primary" href="./downloads/NotePilot-Setup.exe?v=2.5.0" download="NotePilot-Setup.exe">Download for Windows</a>
+      <a class="button button-primary" href="./downloads/NotePilot-Setup.exe?v=2.7.0" download="NotePilot-Setup.exe">Download for Windows</a>
     </section>
     <section class="download-android">
-      <h3>Android 8.0+ · v1.5.0</h3>
-      <img src="./assets/android-apk.png?v=1.5.0" width="120" height="120" alt="Scan to download the Android APK" loading="lazy">
+      <h3>Android 8.0+ · v1.7.0</h3>
+      <img src="./assets/android-apk.png?v=1.7.0" width="120" height="120" alt="Scan to download the Android APK" loading="lazy">
       <p>Open the APK to install. Upload multiple PDFs and Google Drive links in one batch.</p>
-      <a class="button button-primary" href="./downloads/NotePilot-Android.apk?v=1.5.0" download="NotePilot-Android.apk">Download Android APK</a>
+      <a class="button button-primary" href="./downloads/NotePilot-Android.apk?v=1.7.0" download="NotePilot-Android.apk">Download Android APK</a>
     </section>
   </dialog>
   <dialog class="glass" data-refract id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
