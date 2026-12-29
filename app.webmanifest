@@ -16,7 +16,7 @@
     { "src": "./assets/app-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Browse notes", "url": "./index.html#browse-section" },
+    { "name": "Browse notes", "url": "./library.html" },
     { "name": "Upload notes", "url": "./upload.html" },
     { "name": "My dashboard", "url": "./dashboard.html" }
   ]

@@ -35,7 +35,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Upload notes
           </a>
-          <a class="np-btn np-btn-primary glass glass-clear" data-refract data-refract-source="#studyPaper" href="#browse-section">
+          <a class="np-btn np-btn-primary glass glass-clear" data-refract data-refract-source="#studyPaper" href="./library.html">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
             Browse notes
           </a>
@@ -44,14 +44,7 @@
       <img class="np-hero-visual" src="./assets/notebook.svg" alt="">
     </section>
 
-    <!-- Browse by semester -->
-    <section id="semester-section" class="np-section">
-      <div class="np-section-header">
-        <h2>Browse by semester</h2>
-        <a class="np-view-all" href="#browse-section">All semesters ›</a>
-      </div>
-      <div class="np-semester-row" id="semesterRow"></div>
-    </section>
+    <a class="browse-link semester-link" href="./semesters.html">Browse by semester →</a>
 
     <!-- Recent uploads -->
     <section class="np-section">
@@ -70,40 +63,7 @@
       <div class="np-trending-list glass panel" data-refract id="trendingSidebar"></div>
     </section>
 
-    <!-- Browse / Search Section -->
-    <section id="browse-section" class="np-section">
-      <div class="np-section-header">
-        <h2>Note library</h2>
-      </div>
-      <div id="subjectPanel" class="glass panel" data-refract hidden>
-        <h3 id="subjectHeading"></h3>
-        <div id="subjectChoices" role="group" aria-labelledby="subjectHeading"></div>
-      </div>
-      <form id="browseForm" class="np-search-bar-inline glass" data-refract>
-        <div class="np-search-input-wrap">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="searchInput" aria-label="Search library" type="search" placeholder="Search by title or subject...">
-        </div>
-        <select id="semesterFilter" aria-label="Semester">
-          <option value="all">All Semesters</option>
-        </select>
-        <select id="categoryFilter" aria-label="Category">
-          <option value="all">All Categories</option>
-        </select>
-        <button class="np-btn np-btn-primary" type="submit">Search</button>
-      </form>
-      <p id="subjectSummary" role="status" hidden></p>
-      <div class="np-notes-grid" id="notesGrid">
-        <!-- JS fills this -->
-      </div>
-      <div class="note-pagination">
-        <span role="status"></span>
-        <button id="moreNotes" class="np-btn np-btn-primary" type="button" aria-controls="notesGrid" hidden>Load More</button>
-      </div>
-    </section>
 
-    <!-- Trending (kept for data, rendered as grid) -->
-    <div id="trendingGrid" class="hidden"></div>
   </main>
 
   <script type="module" src="./js/main.js"></script>

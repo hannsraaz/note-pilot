@@ -76,6 +76,18 @@ export async function fetchRecentNotes(limitCount = 6) {
   return await apiRequest(`/api/notes?filter=recent&limit=${limitCount}`);
 }
 
+export async function fetchLibrarySummary() {
+  const params = new URLSearchParams({ paginated: "true", summary: "true", limit: "30" });
+  const branch = getBranch();
+  if (branch) params.set("branch", branch);
+  const result = await apiRequest(`/api/notes?${params}`);
+  if (!Array.isArray(result)) return result;
+  // Older Workers return a flat list without summary metadata.
+  const semesters = Object.create(null);
+  for (const note of result) semesters[note.semester] = (semesters[note.semester] || 0) + 1;
+  return { notes: result, stats: { semesters }, trending: await fetchTrendingNotes(5), legacy: true };
+}
+
 export async function fetchBrowseNotes({ search = "", semester = "all", category = "all", limitCount = 24 } = {}) {
   const params = new URLSearchParams();
   if (getBranch()) params.set("branch", getBranch());

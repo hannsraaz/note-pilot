@@ -1,13 +1,13 @@
 // Run synchronously in the head, before the first stylesheet and module scripts.
 (() => {
-  // Clear by default. ?glass=auto follows the system for this tab.
+  // Follow system accessibility preferences unless clear glass is explicitly requested.
   let glass = new URLSearchParams(location.search).get("glass");
   try {
-    if (glass === "auto") sessionStorage.setItem("notepilot-glass", glass);
-    else if (glass === "clear") sessionStorage.removeItem("notepilot-glass");
+    if (glass === "clear") sessionStorage.setItem("notepilot-glass", glass);
+    else if (glass === "auto") sessionStorage.removeItem("notepilot-glass");
     else glass = sessionStorage.getItem("notepilot-glass");
   } catch { /* The URL still works without session storage. */ }
-  document.documentElement.dataset.glass = glass === "auto" ? "auto" : "clear";
+  document.documentElement.dataset.glass = glass === "clear" ? "clear" : "auto";
 
   let theme;
   try {

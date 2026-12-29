@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#FFFFFF">
+  <script src="./js/theme-init.js"></script>
+  <title>Note library · NotePilot</title>
+  <meta name="description" content="Note library on NotePilot.">
+  <meta name="api-base-url" content="https://note-pilot-api.hannsraaz.workers.dev">
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/app-192.png">
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="preload" href="./assets/fonts/Poppins-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/glass.css">
+  <link rel="stylesheet" href="./css/motion.css">
+  <script type="module" src="./js/modules/glass.js"></script>
+  <script src="./js/env.js"></script>
+</head>
+<body data-page="library">
+  <div id="studyPaper" class="study-paper" aria-hidden="true"></div>
+
+  <header class="np-topbar glass" data-refract id="siteHeader"></header>
+  <main class="np-layout destination">
+    <h1>Note library</h1>
+    <section id="browse-section" class="np-section" aria-label="Browse notes">
+      <div id="subjectPanel" class="glass panel" data-refract hidden>
+        <h3 id="subjectHeading"></h3>
+        <div id="subjectChoices" role="group" aria-labelledby="subjectHeading"></div>
+      </div>
+      <form id="browseForm" class="np-search-bar-inline glass" data-refract>
+        <div class="np-search-input-wrap">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="searchInput" aria-label="Search library" type="search" placeholder="Search by title or subject...">
+        </div>
+        <select id="semesterFilter" aria-label="Semester">
+          <option value="all">All Semesters</option>
+        </select>
+        <select id="categoryFilter" aria-label="Category">
+          <option value="all">All Categories</option>
+        </select>
+        <button class="np-btn np-btn-primary" type="submit">Search</button>
+      </form>
+      <p id="subjectSummary" role="status" hidden></p>
+      <div class="np-notes-grid" id="notesGrid">
+        <!-- JS fills this -->
+      </div>
+      <div class="note-pagination">
+        <span role="status"></span>
+        <button id="moreNotes" class="np-btn np-btn-primary" type="button" aria-controls="notesGrid" hidden>Load More</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./js/library.js"></script>
+</body>
+</html>

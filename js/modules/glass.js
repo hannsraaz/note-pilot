@@ -147,7 +147,7 @@ function apply(el) {
   if (w < 8 || h < 8) return;
   const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
   const bezel = Math.min(20, Math.max(9, radius * .68), h * .32);
-  const scale = Math.round(bezel * 1.65);
+  const scale = Math.round(bezel * 2);
   const key = [w, h, radius].join('|');
   const state = observed.get(el);
   if (state?.key === key) return;
@@ -182,7 +182,7 @@ function apply(el) {
   });
   // Soften the map a little so the pull changes smoothly where the outline
   // curves (capsule ends, corners) instead of pinching into a dark knot.
-  node('feGaussianBlur', { in: 'raw', stdDeviation: Math.max(1.5, bezel * 0.25).toFixed(1), result: 'map' });
+  node('feGaussianBlur', { in: 'raw', edgeMode: 'duplicate', stdDeviation: Math.max(1, bezel * 0.14).toFixed(1), result: 'map' });
 
   // Keep the source sharp. Only the map is smoothed. Large panels use
   // one displacement pass to avoid three full-size textures while scrolling.
@@ -208,7 +208,7 @@ function apply(el) {
   // Floating controls sit above other labels. Sample the illustration alone
   // there so page text is never composited beneath a second line of type.
   if (live && !el.matches('dialog, .modal-card, .np-topbar, .toast, .loading-card')) {
-    el.style.backdropFilter = `url(#${id}) var(--panel-filter, blur(.35px) saturate(135%))`;
+    el.style.backdropFilter = `url(#${id}) var(--panel-filter)`;
   } else {
     mirrorPaper(el, id);
   }
@@ -216,7 +216,9 @@ function apply(el) {
 }
 
 if (window.ResizeObserver && window.IntersectionObserver) {
-  const selector = '[data-refract]';
+  // Only controls and floating chrome bend the backdrop. A reading panel
+  // can host a control without needing its own displacement texture.
+  const selector = '[data-refract]:is(:not(.panel), a, button, #subjectPanel, .loading-card)';
   window.addEventListener('scroll', alignMirrors, { passive: true });
   window.addEventListener('resize', alignMirrors);
   document.fonts.ready.then(alignMirrors);
@@ -252,7 +254,7 @@ if (window.ResizeObserver && window.IntersectionObserver) {
     const panels = [...root.querySelectorAll(selector)];
     if (root.matches(selector)) panels.push(root);
     for (const el of panels) {
-      if (added && el.parentElement?.closest('.glass')) continue;
+      if (added && el.parentElement?.closest(selector)) continue;
       if (added) visible.observe(el);
       else {
         visible.unobserve(el);

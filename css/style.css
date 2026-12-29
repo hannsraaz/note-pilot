@@ -1521,18 +1521,24 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 .branch-switch:hover { background: var(--bg-hover); }
 #branchPicker {
-  position: fixed; inset: 0; margin: auto; width: min(30rem, calc(100% - 2rem));
-  max-height: 90dvh; padding: clamp(1.2rem, 5vw, 2rem); color: var(--text);
-  background: var(--bg-elevated); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: auto;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(30rem, 100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-#branchPicker::backdrop { background: rgb(12 19 36 / 52%); }
-#branchPicker .branch-close { position: absolute; right: .7rem; top: .7rem; font-size: 1.5rem; }
-#branchTitle { padding-right: 2rem; font-size: clamp(1.4rem, 4vw, 1.85rem); line-height: 1.15; letter-spacing: -.035em; }
-#branchHelp { margin: .7rem 0 1.25rem; font-size: .93rem; color: var(--text-secondary); }
+#branchPicker[open] { display: grid; gap: .75rem; }
+#branchPicker::backdrop { background: rgb(10 14 24 / 48%); }
+.branch-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.branch-heading h2 { font-size: clamp(1.2rem, 5vw, 1.5rem); }
+.branch-heading button { font-size: 1.5rem; }
 #branchPicker [data-branch] {
   display: grid; grid-template-columns: 3rem 1fr auto; align-items: center; gap: .8rem;
-  text-align: left; width: 100%; margin-top: .6rem; padding: .8rem;
+  position: relative; text-align: left; width: 100%; padding: .8rem;
   border: 1px solid var(--border); border-radius: var(--radius-md);
   background: var(--bg-secondary); color: var(--text); cursor: pointer; font: inherit;
 }

@@ -28,8 +28,8 @@ export const BRANCHES = [
 ];
 
 let currentBranch;
-export function getBranch() {
-  if (currentBranch === undefined) {
+export function getBranch(refresh = false) {
+  if (refresh || currentBranch === undefined) {
     currentBranch = "";
     try {
       const saved = localStorage.getItem("notepilot_branch");

@@ -1,28 +1,23 @@
 import { initMotion, openFrom } from "./motion.js";
 import { initInstall } from "./install.js";
-import { BRANCHES, getBranch, rememberBranch } from "./constants.js";
+import { initBranchPicker } from "../branches.js";
 import { getInitials } from "./utils.js";
 import { initTheme, toggleTheme } from "./theme.js";
 
 const items = [
-  ["semesters", "Semesters", "#semester-section"],
-  ["library", "Library", "#browse-section"],
+  ["semesters", "Semesters", "./semesters.html"],
+  ["library", "Library", "./library.html"],
   ["upload", "Upload", "./upload.html"]
 ];
 
 function links(className) {
-  const home = document.body.dataset.page === "home";
-  return items.map(([key, label, path]) => {
-    const href = !home && path.startsWith("#") ? "./index.html" + path : path;
-    return `<a class="${className}" data-nav="${key}" href="${href}">${label}</a>`;
-  }).join("");
+  return items.map(([key, label, href]) =>
+    `<a class="${className}" data-nav="${key}" href="${href}">${label}</a>`
+  ).join("");
 }
 
 function syncCurrentPage() {
-  let page = document.body.dataset.page;
-  if (page === "home") {
-    page = items.find(([, , path]) => path === location.hash)?.[0] || "home";
-  }
+  const page = document.body.dataset.page;
   for (const link of document.querySelectorAll("[data-nav]")) {
     const current = link.dataset.nav === page;
     link.classList.toggle("is-active", current);
@@ -37,6 +32,10 @@ export function updateAuthShell(user) {
   const initials = document.getElementById("userAvatarInitials");
   avatar.href = mobile.href = user ? "./dashboard.html" : "./login.html";
   mobile.textContent = user ? "Dashboard" : "Sign in";
+  for (const link of [avatar, mobile]) {
+    if (document.body.dataset.page === (user ? "dashboard" : "login")) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   avatar.setAttribute("aria-label", mobile.textContent);
   if (["dashboard", "login"].includes(document.body.dataset.page)) {
     avatar.setAttribute("aria-current", "page");
@@ -100,16 +99,16 @@ export function initNavigation(user, onLogout) {
         </a>
         <nav class="np-nav" aria-label="Main">
           ${links("np-nav-link")}
-          <button type="button" class="np-nav-link" data-download aria-haspopup="dialog">Download</button>
+          <a class="np-nav-link" href="./download.html" data-nav="download">Download</a>
         </nav>
       </div>
       <div class="np-topbar-right">
-        <button type="button" class="branch-switch" data-branch-switch aria-haspopup="dialog"></button>
-        <button type="button" class="np-icon-btn mobile-download" data-download aria-label="Download NotePilot" aria-haspopup="dialog">
+        <button type="button" class="branch-switch" aria-haspopup="dialog" aria-controls="branchPicker" data-branch-switch></button>
+        <a class="np-icon-btn mobile-download" href="./download.html" aria-label="Download NotePilot">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
           </svg>
-        </button>
+        </a>
         <button class="np-search-trigger" type="button" id="searchTrigger" aria-controls="searchModal" aria-expanded="false" aria-label="Search notes" aria-haspopup="dialog">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><path d="M5 5l14 14M19 5 5 19"/></svg>
           <span>Search notes...</span>
@@ -132,34 +131,8 @@ export function initNavigation(user, onLogout) {
     </div>
   `;
   document.body.insertAdjacentHTML("beforeend", `
-  <dialog id="downloads" class="glass" data-refract aria-labelledby="downloadTitle">
-    <div class="download-heading">
-      <h2 id="downloadTitle">Get NotePilot</h2>
-      <button type="button" class="np-icon-btn" aria-label="Close downloads" data-close-download>×</button>
-    </div>
-    <section class="download-windows">
-      <h3>Windows · v2.7.0</h3>
-      <p>Sign in with email or approve Google sign-in in the Android app. Windows may warn you because the installer is unsigned.</p>
-      <a class="button button-primary" href="./downloads/NotePilot-Setup.exe?v=2.7.0" download="NotePilot-Setup.exe">Download for Windows</a>
-    </section>
-    <section class="download-android">
-      <h3>Android 8.0+ · v1.7.0</h3>
-      <img src="./assets/android-apk.png?v=1.7.0" width="120" height="120" alt="Scan to download the Android APK" loading="lazy">
-      <p>Open the APK to install. Upload multiple PDFs and Google Drive links in one batch.</p>
-      <a class="button button-primary" href="./downloads/NotePilot-Android.apk?v=1.7.0" download="NotePilot-Android.apk">Download Android APK</a>
-    </section>
-  </dialog>
-  <dialog class="glass" data-refract id="branchPicker" aria-labelledby="branchTitle" aria-describedby="branchHelp">
-    <button class="np-icon-btn branch-close" aria-label="Close branch picker" type="button">×</button>
-    <h2 id="branchTitle">Which branch are you looking for?</h2>
-    <p id="branchHelp">Choose a library to explore. You can change branches anytime.</p>
-    ${BRANCHES.map(([code, name]) => `
-      <button type="button" data-branch="${code}">
-        <span>${code}</span><strong>${name}</strong><i aria-hidden="true">→</i>
-      </button>`).join("")}
-  </dialog>
   <dialog class="np-search-modal-content glass" data-refract id="searchModal" aria-label="Search notes">
-    <form action="./index.html#browse-section" method="get">
+    <form action="./library.html" method="get">
       <div class="np-search-modal-input-wrap">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input id="cmdkInput" name="q" aria-label="Search notes" autofocus type="search" placeholder="Search notes, subjects, semesters...">
@@ -179,21 +152,28 @@ export function initNavigation(user, onLogout) {
     </div>
     <nav aria-label="Mobile">
       ${links("np-mobile-nav-link")}
-      <button type="button" class="np-mobile-nav-link" data-branch-switch aria-haspopup="dialog"></button>
-      <button class="np-mobile-nav-link" data-download type="button" aria-haspopup="dialog">Download</button>
+      <button type="button" class="np-mobile-nav-link" aria-haspopup="dialog" aria-controls="branchPicker" data-branch-switch></button>
+      <a class="np-mobile-nav-link" href="./download.html" data-nav="download">Download</a>
       <a class="np-mobile-nav-link" href="./login.html" id="mobileAuthLink">Sign in</a>
       <button class="np-mobile-nav-link hidden" type="button" id="mobileSignOut">Sign out</button>
     </nav>
   </dialog>
   `);
   syncCurrentPage();
-  window.addEventListener("hashchange", syncCurrentPage);
+  if (document.body.dataset.page !== "home") {
+    header.insertAdjacentHTML("afterend", `
+      <nav aria-label="Return navigation" class="return-nav">
+        <a class="glass home-link" data-refract href="./index.html">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg>
+          Back to home
+        </a>
+      </nav>`);
+  }
   updateAuthShell(user);
   initTheme();
   initMotion();
   initScrollNavigation(header);
-  const downloads = document.getElementById("downloads");
-  initInstall(downloads);
+  initInstall();
   const theme = header.querySelector("[data-theme-toggle]");
   theme.addEventListener("click", event => toggleTheme(event, theme));
   document.getElementById("mobileSignOut").addEventListener("click", onLogout);
@@ -201,38 +181,7 @@ export function initNavigation(user, onLogout) {
 
   const drawer = document.getElementById("mobileDrawer");
   const search = document.getElementById("searchModal");
-  const picker = document.getElementById("branchPicker");
-  const switches = document.querySelectorAll("[data-branch-switch]");
-  const refreshBranch = () => {
-    const code = getBranch();
-    for (const button of switches) {
-      button.textContent = code ? code + " · Change branch" : "Choose branch";
-    }
-    for (const button of picker.querySelectorAll("[data-branch]")) {
-      button.setAttribute("aria-pressed", String(button.dataset.branch === code));
-    }
-    const label = document.getElementById("libraryBranch");
-    if (label) {
-      label.hidden = !code;
-      label.textContent = BRANCHES.find(([id]) => id === code)?.[1] || "";
-    }
-  };
-  refreshBranch();
-  for (const button of switches) {
-    button.onclick = () => {
-      if (drawer.open) drawer.close();
-      picker.showModal();
-    };
-  }
-  picker.querySelector(".branch-close").onclick = () => picker.close();
-  picker.addEventListener("click", event => {
-    const option = event.target.closest("[data-branch]");
-    if (!option) return;
-    rememberBranch(option.dataset.branch);
-    refreshBranch();
-    picker.close();
-  });
-  if (!getBranch() && document.body.dataset.page === "home" && picker.showModal) picker.showModal();
+  const picker = initBranchPicker();
   const menuButton = document.getElementById("mobileMenuBtn");
   menuButton.onclick = () => openFrom(drawer, menuButton);
   document.getElementById("mobileDrawerClose").onclick = () => drawer.close();
@@ -240,7 +189,7 @@ export function initNavigation(user, onLogout) {
   window.matchMedia("(min-width: 981px)").addEventListener("change", event => {
     if (event.matches) drawer.close();
   });
-  for (const dialog of [drawer, search, downloads]) {
+  for (const dialog of [drawer, search, picker]) {
     dialog.addEventListener("click", event => {
       const box = dialog.getBoundingClientRect();
       if (event.clientX < box.left || event.clientX > box.right ||
@@ -257,19 +206,10 @@ export function initNavigation(user, onLogout) {
   document.getElementById("closeSearch").onclick = () => search.close();
   search.addEventListener("close", () => trigger.setAttribute("aria-expanded", "false"));
   document.addEventListener("keydown", event => {
-    if (!picker.open && !downloads.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    if (!picker.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       drawer.close();
       if (!event.repeat) toggleSearch();
     }
   });
-  if (document.body.dataset.page === "home") {
-    search.querySelector("form").onsubmit = event => {
-      event.preventDefault();
-      search.close();
-      document.getElementById("searchInput").value = document.getElementById("cmdkInput").value;
-      document.getElementById("browseForm").requestSubmit();
-      document.getElementById("browse-section").scrollIntoView();
-    };
-  }
 }
