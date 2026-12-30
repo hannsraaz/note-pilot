@@ -27,3 +27,24 @@ self.addEventListener("fetch", event => {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
   })));
 });
+
+
+// Only bundled public artwork and typefaces. No pages, uploads or API responses.
+const artworkCache = "notepilot-art-v1";
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const scope = self.registration.scope;
+  if (request.method !== "GET" || !request.url.startsWith(scope) ||
+      request.headers.has("Authorization") || request.headers.has("Range")) return;
+  const path = request.url.slice(scope.length);
+  if (!/^assets\/(fonts\/Poppins-[\w-]+\.(ttf|woff2)|study-background-[\w-]+\.png)$/.test(path)) return;
+  const cache = caches.open(artworkCache);
+  const update = cache.then(async store => {
+    const response = await fetch(request);
+    if (response.ok && !response.redirected && /^(image|font)\//.test(response.headers.get("Content-Type") || ""))
+      await store.put(request, response.clone()).catch(() => {});
+    return response;
+  });
+  event.waitUntil(update.catch(() => {}));
+  event.respondWith(cache.then(store => store.match(request)).then(hit => hit || update, () => fetch(request)));
+});

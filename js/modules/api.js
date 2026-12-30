@@ -27,6 +27,7 @@ export function getStoredUser() {
 }
 
 export function setStoredSession(token, refreshToken, user) {
+  invalidateReads();
   if (token) {
     localStorage.setItem(TOKEN_KEY, token);
   } else {
@@ -47,6 +48,7 @@ export function setStoredSession(token, refreshToken, user) {
 }
 
 export function clearStoredSession() {
+  invalidateReads();
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
@@ -74,24 +76,27 @@ export function getApiBaseUrl() {
   return "https://note-pilot-api.workers.dev";
 }
 
-let isRefreshing = false;
-let refreshSubscribers = [];
-
-function subscribeTokenRefresh(cb) {
-  refreshSubscribers.push(cb);
+const reads = new Map();
+const refreshes = new Map();
+const cache = new Map();
+let generation = 0;
+export function invalidateReads() {
+  generation++;
+  cache.clear();
+  reads.clear();
 }
 
-function onRefreshed(token) {
-  refreshSubscribers.forEach((cb) => cb(token));
-  refreshSubscribers = [];
+export function refreshSession() {
+  const session = getStoredRefreshToken();
+  if (!refreshes.has(session)) {
+    refreshes.set(session, tryRefreshToken().finally(() => refreshes.delete(session)));
+  }
+  return refreshes.get(session);
 }
 
 async function tryRefreshToken() {
   const refreshToken = getStoredRefreshToken();
-  if (!refreshToken) {
-    clearStoredSession();
-    return null;
-  }
+  if (!refreshToken) return null;
 
   const baseUrl = getApiBaseUrl();
   try {
@@ -101,12 +106,14 @@ async function tryRefreshToken() {
       body: JSON.stringify({ refreshToken })
     });
 
+    if (refreshToken !== getStoredRefreshToken()) return null;
     if (!res.ok) {
       if (res.status === 401 || res.status === 400) clearStoredSession();
       return null;
     }
 
     const data = await res.json();
+    if (refreshToken !== getStoredRefreshToken()) return null;
     setStoredSession(data.token, data.refreshToken || refreshToken, getStoredUser());
     return data.token;
   } catch {
@@ -114,17 +121,45 @@ async function tryRefreshToken() {
   }
 }
 
-export async function apiRequest(endpoint, { method = "GET", body, headers = {}, requiresAuth = false } = {}) {
+export async function apiRequest(endpoint, options = {}) {
+  if (options.method && options.method !== "GET") {
+    const result = await request(endpoint, options);
+    invalidateReads();
+    return result;
+  }
+  if (options.headers) return request(endpoint, options);
+  const token = getStoredToken();
+  const key = JSON.stringify([getApiBaseUrl(), endpoint, !!options.requiresAuth, token]);
+  // Only anonymous public catalog data, only in this document.
+  const publicRead = !token && !options.requiresAuth && /^\/api\/notes\?/.test(endpoint);
+  const hit = publicRead && cache.get(key);
+  if (hit && Date.now() - hit.time < 5000) return structuredClone(hit.data);
+  const start = generation;
+  if (!reads.has(key)) {
+    const job = request(endpoint, options).then(data => {
+      if (start === generation && publicRead) {
+        if (cache.size >= 12) cache.delete(cache.keys().next().value);
+        cache.set(key, {time:Date.now(), data});
+      }
+      return data;
+    }).finally(() => { if (reads.get(key) === job) reads.delete(key); });
+    reads.set(key, job);
+  }
+  return structuredClone(await reads.get(key));
+}
+
+async function request(endpoint, { method = "GET", body, headers = {}, requiresAuth = false } = {}) {
   const baseUrl = getApiBaseUrl();
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const url = `${baseUrl}${cleanEndpoint}`;
 
   const requestHeaders = {
-    "Content-Type": "application/json",
+    ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     ...headers
   };
 
   const token = getStoredToken();
+  const owner = getStoredUser()?.uid;
   if (token) {
     requestHeaders["Authorization"] = `Bearer ${token}`;
   } else if (requiresAuth) {
@@ -150,39 +185,16 @@ export async function apiRequest(endpoint, { method = "GET", body, headers = {},
 
   // Auto-refresh token if 401 Unauthorized received
   if (response.status === 401 && token && !cleanEndpoint.startsWith("/api/auth/login") && !cleanEndpoint.startsWith("/api/auth/google") && getStoredRefreshToken()) {
-    if (!isRefreshing) {
-      isRefreshing = true;
-      const newToken = await tryRefreshToken();
-      isRefreshing = false;
-      onRefreshed(newToken);
-
-      if (newToken) {
-        requestHeaders["Authorization"] = `Bearer ${newToken}`;
-        options.headers = requestHeaders;
-        response = await fetch(url, options);
-      }
-    } else {
-      return new Promise((resolve, reject) => {
-        subscribeTokenRefresh(async (newToken) => {
-          if (!newToken) {
-            reject(new Error("Session expired. Please sign in again."));
-            return;
-          }
-          requestHeaders["Authorization"] = `Bearer ${newToken}`;
-          options.headers = requestHeaders;
-          try {
-            const retryRes = await fetch(url, options);
-            const retryData = await retryRes.json();
-            if (!retryRes.ok) throw new Error(retryData.error || "Request failed after session refresh.");
-            resolve(retryData);
-          } catch (e) {
-            reject(e);
-          }
-        });
-      });
+    const newToken = token === getStoredToken() ? await refreshSession()
+      : owner && owner === getStoredUser()?.uid && getStoredToken();
+    if (newToken) {
+      requestHeaders.Authorization = "Bearer " + newToken;
+      response = await fetch(url, options);
     }
   }
 
+  if (owner && owner !== getStoredUser()?.uid && !cleanEndpoint.startsWith("/api/auth/"))
+    throw Object.assign(new Error("Account changed. Please try again."), {status:401});
   let data = null;
   const contentType = response.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {

@@ -75,7 +75,13 @@ test('a complete semester includes older notes across Firestore pages and exclud
     name: 'notes/' + i,
     fields: { semester: { stringValue: semester }, subject: { stringValue: 'Math' } }
   });
-  t.mock.method(globalThis, 'fetch', async url => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.includes(":runQuery")) {
+      const filter = JSON.parse(options.body).structuredQuery.where.fieldFilter;
+      assert.equal(filter.field.fieldPath, "semester");
+      assert.equal(filter.value.stringValue, "Semester 8");
+      return Response.json(Array.from({length:101}, (_,i)=>({document:document(i,"Semester 8")})));
+    }
     const token = new URL(url).searchParams.get('pageToken');
     if (token) {
       assert.equal(token, 'next+/=');
@@ -91,6 +97,7 @@ test('a complete semester includes older notes across Firestore pages and exclud
     assert.equal(response.status, 200);
     return response.json();
   };
+  assert.equal((await read('limit=102')).length,102);
   const notes = await read('semester=Semester+8&limit=all');
   assert.equal(notes.length, 101);
   assert.ok(notes.some(note => note.id === '100'));

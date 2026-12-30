@@ -21,9 +21,26 @@ public class MainActivity extends Screen {
     SharedPreferences bookmarks;
     boolean onlySaved;
     ListView list;
-    LinearLayout recent;
+    enum Page { HOME, SEMESTERS, LIBRARY }
+    Page page=Page.HOME;
+    // Use the platform back dispatcher on Android 13+ and Activity on older devices.
+    private Runnable removeBackHandler;
+    @android.annotation.TargetApi(33)
+    private void syncBackHandler(){
+        if(page!=Page.HOME && removeBackHandler==null){
+            android.window.OnBackInvokedCallback back=()->navigate(Page.HOME);
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,back);
+            removeBackHandler=()->getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
+        }else if(page==Page.HOME && removeBackHandler!=null){
+            removeBackHandler.run();
+            removeBackHandler=null;
+        }
+    }
+    LinearLayout recent,header,homePage,semesterPage,libraryPage;
+    TextView branchLabel;
     final BaseAdapter adapter=new BaseAdapter(){
-        public int getCount(){return results.size();}
+        public int getCount(){return page==Page.LIBRARY?results.size():0;}
         public Object getItem(int i){return results.get(i);}
         public long getItemId(int i){return i;}
         public View getView(int i,View old,ViewGroup parent){
@@ -36,12 +53,12 @@ public class MainActivity extends Screen {
         TextView tag,term,title,description,topic,author;
         Card(){
             super(MainActivity.this);
-            setOrientation(VERTICAL);lens(this,pane,22);
+            setOrientation(VERTICAL);readingSurface(this,22);
             setPadding(dp(15),dp(14),dp(15),dp(16));
             LinearLayout badges=stack(false),actions=stack(false);
             add(this,badges,0);
             tag=text("",13,false);term=text("",13,false);
-            tag.setBackgroundColor(0x547ba88f);term.setBackgroundColor(0x80a8c5e6);
+            tag.setBackgroundColor(inset);tag.setTextColor(topicColor);term.setBackgroundColor(inset);
             for(TextView t:new TextView[]{tag,term})t.setPadding(dp(8),dp(5),dp(8),dp(5));
             add(badges,tag,0);add(badges,new Space(getContext()),1);add(badges,term,0);
             title=text("",18,true);title.setPadding(0,dp(10),0,0);add(this,title,0);
@@ -59,7 +76,10 @@ public class MainActivity extends Screen {
             topic.setText(n.optString("subject"));author.setText(n.optString("uploaderName")+(marked(n)?"   ·   Saved":""));
         }
     }
-    boolean marked(JSONObject n){return bookmarks.getBoolean(n.optString("id"),false);}
+    boolean marked(JSONObject n){
+        String id=n.optString("id");
+        return pending.getOrDefault(id,bookmarks.getBoolean(id,false));
+    }
     boolean inBranch(JSONObject n){
         return branch.equals("All branches")||n.optString("branches").contains("\""+branch+"\"");
     }
@@ -79,7 +99,7 @@ public class MainActivity extends Screen {
             if(content.toLowerCase(Locale.ROOT).contains(term))results.add(n);
         }
         adapter.notifyDataSetChanged();
-        status.setText(state+" · "+(results.isEmpty()?"No notes":quantity(results.size())));
+        status.setText((pending.isEmpty()?state:"Saving bookmark…")+" · "+(results.isEmpty()?"No notes":quantity(results.size())));
     }
     String quantity(int n){return n+(n==1?" note":" notes");}
     void read(JSONObject n){
@@ -95,40 +115,97 @@ public class MainActivity extends Screen {
         add(box,button(marked(n)?"Remove from saved":"Save note",false,v->{
             String noteId=n.optString("id");
             final boolean add=!marked(n);
-            final SharedPreferences target=bookmarks;
-            if(Account.isSignedIn(this))worker.execute(()->{
-                try{
-                    String route="/api/notes/"+java.net.URLEncoder.encode(noteId,"UTF-8");
-                    JSONObject result=Account.api(this,"GET",route+"/engagement",null,true);
-                    if(result.getBoolean("saved")!=add)result=Account.api(this,"POST",route+"/save",new JSONObject(),true);
-                    target.edit().putBoolean(noteId,result.getBoolean("saved")).apply();
-                    runOnUiThread(this::filter);
-                }catch(Exception failure){runOnUiThread(()->message("Could not update saved notes. Please try again."));}
-            });
-            else target.edit().putBoolean(noteId,add).apply();
+            if(Account.isSignedIn(this)) setBookmark(noteId,add);
+            else bookmarks.edit().putBoolean(noteId,add).apply();
             popup.dismiss();filter();
         }),0);
         popup.present();
     }
+    private final Map<String,Boolean> pending=new HashMap<>();
+    private final Map<String,String> versions=new HashMap<>();
+    private int markRevision;
+    private final Live live=new Live(this,event->{
+        if(event.has("type")){
+            if(refresh.isEnabled())update(false);
+            return;
+        }
+        String id=event.optString("id");
+        if(event.has("saved") && fresh(id,event)){
+            markRevision++;
+            bookmarks.edit().putBoolean(id,event.optBoolean("saved")).apply();
+            filter();
+        }
+    });
+    private boolean fresh(String id,JSONObject change){
+        String version=change.optString("version").replace("Z","");
+        if(version.compareTo(versions.getOrDefault(id,""))<0)return false;
+        versions.put(id,version);
+        return true;
+    }
+    @Override protected void onStart(){super.onStart();live.start();}
+    @Override protected void onStop(){live.stop();super.onStop();}
+    private void setBookmark(String id,boolean value){
+        boolean before=pending.getOrDefault(id,bookmarks.getBoolean(id,false));
+        if(before==value)return;
+        markRevision++;
+        if(pending.put(id,value)==null)sendBookmark(id,value,before,bookmarks);
+    }
+    private void sendBookmark(String id,boolean value,boolean before,SharedPreferences target){
+        String uid=Account.prefs(this).getString("uid","");
+        status.setText("Saving bookmark…");
+        worker.execute(()->{
+            JSONObject response=null;
+            try{
+                if(!uid.equals(Account.prefs(this).getString("uid","")))return;
+                response=Account.api(this,"POST","/api/notes/"+java.net.URLEncoder.encode(id,"UTF-8")+"/save",
+                    new JSONObject().put("saved",value),true);
+                response.getBoolean("saved");
+            }catch(Exception failure){response=null;}
+            JSONObject result=response;
+            runOnUiThread(()->{
+                if(isDestroyed() || target!=bookmarks || !uid.equals(Account.prefs(this).getString("uid","")))return;
+                markRevision++;
+                Boolean next=pending.remove(id);
+                boolean confirmed=result==null?before:result.optBoolean("saved");
+                if(next!=null && next!=value){
+                    target.edit().putBoolean(id,confirmed).apply();
+                    pending.put(id,next);
+                    sendBookmark(id,next,confirmed,target);
+                    return;
+                }
+                if(result!=null && fresh(id,result))target.edit().putBoolean(id,confirmed).apply();
+                filter();
+                if(result==null){message("Could not confirm bookmark. Try again.");syncBookmarks();}
+            });
+        });
+    }
     void syncBookmarks(){
         String uid=Account.prefs(this).getString("uid","");
+        SharedPreferences previous=bookmarks;
         bookmarks=getSharedPreferences(uid.isEmpty()?"saved":"saved-"+uid,MODE_PRIVATE);
-        if(uid.isEmpty())return;
+        if(previous!=bookmarks){pending.clear();versions.clear();}
+        final int revision=++markRevision;
+        if(uid.isEmpty() || !pending.isEmpty())return;
         SharedPreferences target=bookmarks;
         worker.execute(()->{
             try{
-                String route="/api/users/"+java.net.URLEncoder.encode(uid,"UTF-8")+"/saved?paginated=true&limit=50";
+                String route="/api/users/"+java.net.URLEncoder.encode(uid,"UTF-8")+"/saved?paginated=true&limit=50&idsOnly=true";
                 JSONArray notes=Account.accountPages(this,route).getJSONArray("notes");
                 if(!uid.equals(Account.prefs(this).getString("uid","")))return;
+                Set<String> ids=new HashSet<>();
+                for(int i=0;i<notes.length();i++)ids.add(notes.getJSONObject(i).getString("id"));
+                runOnUiThread(()->{
+                if(revision!=markRevision || isDestroyed() || target!=bookmarks)return;
                 SharedPreferences.Editor edit=target.edit().clear();
-                for(int i=0;i<notes.length();i++)edit.putBoolean(notes.getJSONObject(i).getString("id"),true);
+                for(String id:ids)edit.putBoolean(id,true);
                 edit.apply();
-                runOnUiThread(this::filter);
+                filter();
+                });
             }catch(Exception ignored){ /* Keep the device cache when offline. */ }
         });
     }
     void update(boolean initial){
-        refresh.setEnabled(false);state="Updating";syncBookmarks();filter();
+        refresh.setEnabled(false);state="Updating";filter();
         worker.execute(()->{
             if(initial)try{
                 JSONArray local=Library.load(this);
@@ -141,9 +218,12 @@ public class MainActivity extends Screen {
                 runOnUiThread(()->{state="Offline";refresh.setEnabled(true);populate();});
             }
         });
+        syncBookmarks();
     }
     void populate(){
         filter();
+        branchLabel.setText(branch);
+        branchLabel.setVisibility(branch.equals("All branches")?View.GONE:View.VISIBLE);
         recent.removeAllViews();
         int[] total=new int[8];
         for(int i=0;i<catalog.length();i++){
@@ -168,10 +248,10 @@ public class MainActivity extends Screen {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(code==42)update(false);
+        if(code==42){if(result==RESULT_OK)navigate(Page.HOME);syncBookmarks();}
     }
     Button link(String s,View.OnClickListener click){
-        Button b=button(s,false,click);b.setBackground(null);b.setElevation(0);b.setTextColor(accent);
+        Button b=button(s,false,click);b.setBackground(null);b.setElevation(0);b.setTextColor(linkColor);
         b.setPadding(dp(6),0,dp(6),0);return b;
     }
     View icon(String name,View.OnClickListener click){
@@ -180,19 +260,60 @@ public class MainActivity extends Screen {
         return v;
     }
     TextView heading(String s,int size){
-        TextView title=text(s,size,true);title.setTextColor(accent);title.setLetterSpacing(-.04f);return title;
+        TextView title=text(s,size,true);title.setTextColor(ink);title.setLetterSpacing(-.04f);return title;
     }
-    void go(int index){list.setSelectionFromTop(index,0);}
-    void menu(){
-        String[] options={"Semesters","Library","Upload","Branch · "+branch,"Saved notes","Refresh",solid?"Use Liquid Glass":"Reduce transparency"};
-        choose("NotePilot",options,new String[]{"terms","library","upload","branch","bookmark","refresh","glass"},item->{
-            if(item.equals(options[0]))go(1);
-            if(item.equals(options[1]))go(2);
-            if(item.equals(options[2]))openAccount("upload");
-            if(item.equals(options[3]))choose("Branch",new String[]{"All branches","IT","CSE","ME","ECE"},s->{
-                branch=s;subject="All subjects";populate();
+    static final int BAR_SPACE=62;
+    void mountPage(){
+        if(android.os.Build.VERSION.SDK_INT>=33)syncBackHandler();
+        header.removeAllViews();
+        header.addView(page==Page.HOME?homePage:page==Page.SEMESTERS?semesterPage:libraryPage,-1,-2);
+    }
+    void navigate(Page next){
+        if(switching)return;
+        if(search.hasFocus()){
+            getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(search.getWindowToken(),0);
+            search.clearFocus();
+        }
+        page=next;
+        mountPage();
+        adapter.notifyDataSetChanged();
+        list.setSelectionFromTop(0,0);
+    }
+    @Override public void onBackPressed(){
+        if(page==Page.HOME)super.onBackPressed();
+        else navigate(Page.HOME);
+    }
+    void chooseBranch(){
+        String[] codes={"All branches","IT","CSE","ME","ECE"};
+        String[] names={"All branches","IT · Information Technology","CSE · Computer Science & Engineering",
+            "ME · Mechanical Engineering","ECE · Electronics and Communication Engineering"};
+        Sheet popup=new Sheet("Choose a branch");
+        for(int i=0;i<codes.length;i++){
+            String code=codes[i];
+            boolean active=branch.equals(code);
+            Button row=button(names[i]+(active?"  ✓":""),false,v->{
+                popup.dismiss();
+                if(branch.equals(code))return;
+                branch=code;
+                getSharedPreferences("ui",MODE_PRIVATE).edit().putString("branch",branch).apply();
+                subject="All subjects";
+                populate();
             });
-            if(item.equals(options[4])){onlySaved=true;filter();go(2);}
+            row.setSelected(active);
+            row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            if(active)row.setTextColor(linkColor);
+            add(popup.body,row,0);
+        }
+        popup.present();
+    }
+    void menu(){
+        String[] options={"Semesters","Library","Upload","Change branch · "+branch,"Saved notes","Refresh",solid?"Use Liquid Glass":"Reduce transparency"};
+        choose("NotePilot",options,new String[]{"terms","library","upload","branch","bookmark","refresh","glass"},null,item->{
+            if(item.equals(options[0]))navigate(Page.SEMESTERS);
+            if(item.equals(options[1]))navigate(Page.LIBRARY);
+            if(item.equals(options[2]))openAccount("upload");
+            if(item.equals(options[3]))chooseBranch();
+            if(item.equals(options[4])){onlySaved=true;filter();navigate(Page.LIBRARY);}
             if(item.equals(options[5]))update(false);
             if(item.equals(options[6]))change("solid",!solid);
         });
@@ -200,14 +321,14 @@ public class MainActivity extends Screen {
     void change(String key,boolean value){
         getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean(key,value).apply();recreate();
     }
-    void toolbar(LinearLayout root){
+    LinearLayout toolbar(){
         LinearLayout bar=stack(false);lens(bar,pane,24);
         bar.setPadding(dp(8),dp(6),dp(6),dp(6));
         LinearLayout brand=stack(false);
         brand.addView(new Symbol(this,"logo"),dp(24),dp(28));
         TextView name=heading("NotePilot",16);name.setSingleLine(true);name.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,2);
-        add(brand,name,1);brand.setOnClickListener(v->go(0));add(bar,brand,1);
-        bar.addView(icon("search",v->{go(2);search.post(()->{search.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search,0);});}),dp(44),dp(44));
+        add(brand,name,1);brand.setOnClickListener(v->navigate(Page.HOME));add(bar,brand,1);
+        bar.addView(icon("search",v->{navigate(Page.LIBRARY);search.post(()->{search.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search,0);});}),dp(44),dp(44));
         View theme=icon("theme",this::switchTheme);
         theme.setContentDescription(dark?"Switch to light mode":"Switch to dark mode");
         theme.setOnTouchListener((v,event)->{
@@ -219,25 +340,36 @@ public class MainActivity extends Screen {
         bar.addView(theme,dp(44),dp(44));
         bar.addView(icon("account",v->openAccount("dashboard")),dp(44),dp(44));
         bar.addView(icon("menu",v->menu()),dp(44),dp(44));
-        add(root,bar,0);
+        return bar;
     }
     LinearLayout section(){
-        LinearLayout block=stack(true);block.setPadding(dp(2),0,dp(2),0);
-        list.addHeaderView(block,null,true);return block;
+        LinearLayout block=stack(true);
+        block.setPadding(dp(3),dp(BAR_SPACE+12),dp(3),dp(5));
+        LinearLayout row=stack(false);
+        add(row,button("‹  Back to home",false,v->navigate(Page.HOME)),0);
+        add(block,row,0);
+        return block;
     }
     void home(){
-        LinearLayout hero=section();
-        hero.setPadding(dp(5),dp(25),dp(5),dp(3));
-        TextView title=heading("NotePilot\nPDF library",32);title.setLineSpacing(0,.91f);add(hero,title,0);
+        LinearLayout hero=homePage=stack(true);
+        hero.setPadding(dp(5),dp(25+BAR_SPACE),dp(5),dp(3));
+        branchLabel=text("",14,true);branchLabel.setTextColor(linkColor);add(hero,branchLabel,0);
+        TextView title=heading("NotePilot\nPDF library",32);title.setLineSpacing(0,1.02f);add(hero,title,0);
         TextView intro=text("Find college notes by subject across eight semesters, or share your own PDF.",15,false);
         intro.setTextColor(muted);intro.setLineSpacing(dp(4),1);intro.setPadding(0,dp(10),0,dp(16));add(hero,intro,0);
         LinearLayout actions=stack(false);
-        Button upload=button("Upload notes",false,v->openAccount("upload"));lens(upload,0x35d88568,23);
-        add(actions,upload,0);add(actions,button("Browse notes",true,v->go(2)),0);add(hero,actions,0);
-        LinearLayout block=section(),line=stack(false);
-        add(line,heading("Browse by semester",21),1);
-        add(line,link("All semesters ›",v->selectSemester("All semesters")),0);
-        line.setPadding(0,0,0,dp(12));add(block,line,0);
+        Button upload=button("Upload notes",false,v->openAccount("upload"));
+        add(actions,upload,1);add(actions,button("Browse notes",true,v->navigate(Page.LIBRARY)),1);add(hero,actions,0);
+        LinearLayout shortcuts=stack(false);
+        add(shortcuts,link("Browse by semester ›",v->navigate(Page.SEMESTERS)),0);
+        add(hero,shortcuts,0);
+        TextView latest=heading("Recent uploads",22);latest.setPadding(0,dp(14),0,dp(16));add(hero,latest,0);
+        recent=stack(true);readingSurface(recent,22);add(hero,recent,0);
+    }
+    void semesterScreen(){
+        LinearLayout block=semesterPage=section();
+        TextView title=heading("Semesters",28);title.setPadding(0,dp(14),0,dp(8));add(block,title,0);
+        add(block,text("Select a semester to browse its subjects and notes.",15,false),0);
         int columns=getResources().getConfiguration().screenWidthDp>=700?4:2;
         LinearLayout row=null;
         for(int i=0;i<8;i++){
@@ -249,12 +381,11 @@ public class MainActivity extends Screen {
             counts[i]=text("…",13,false);counts[i].setTextColor(muted);add(tile,counts[i],0);
             tile.setOnClickListener(v->selectSemester(label));add(row,tile,1);
         }
-        TextView latest=heading("Recent uploads",22);latest.setPadding(0,dp(14),0,dp(16));add(block,latest,0);
-        recent=stack(true);lens(recent,pane,22);add(block,recent,0);
+        add(block,link("Browse all notes ›",v->selectSemester("All semesters")),0);
     }
     void selectSemester(String s){
         semester=s;subject="All subjects";category="All categories";onlySaved=false;search.setText("");
-        filter();go(2);if(!s.equals("All semesters"))pickSubject();
+        filter();navigate(Page.LIBRARY);if(!s.equals("All semesters"))pickSubject();
     }
     void pickSubject(){
         TreeSet<String> options=new TreeSet<>();
@@ -263,34 +394,34 @@ public class MainActivity extends Screen {
             if(matches(n))options.add(n.optString("subject"));
         }
         ArrayList<String> names=new ArrayList<>(options);names.add(0,"All subjects");
-        choose("Subject",names.toArray(new String[0]),s->{subject=s;filter();});
+        chooseSelected("Subject",names.toArray(new String[0]),subject,s->{subject=s;filter();});
     }
     void library(){
-        LinearLayout block=section(),form=stack(true),tools=stack(false);
-        TextView title=heading("Note library",22);title.setPadding(0,dp(18),0,dp(18));add(block,title,0);
+        LinearLayout block=libraryPage=section(),form=stack(true),tools=stack(false);
+        TextView title=heading("Note library",28);title.setPadding(0,dp(18),0,dp(18));add(block,title,0);
         lens(form,pane,23);form.setPadding(dp(8),dp(8),dp(8),dp(8));
         search=new EditText(this);search.setSingleLine(true);search.setHint("Search by title or subject...");
-        search.setTextSize(16);search.setTextColor(ink);search.setHintTextColor(muted);lens(search,inset,22);
+        search.setTypeface(regularFace);search.setTextSize(16);search.setTextColor(ink);search.setHintTextColor(muted);lens(search,inset,22);
         search.setPadding(dp(16),dp(10),dp(16),dp(10));search.setMinimumHeight(dp(44));add(form,search,0);
         semesters=button(semester,false,v->{
             String[] options=new String[9];options[0]="All semesters";
             for(int i=1;i<=8;i++)options[i]="Semester "+i;
-            choose("Semester",options,this::selectSemester);
+            chooseSelected("Semester",options,semester,this::selectSemester);
         });
         subjects=button(subject,false,v->pickSubject());
-        categories=button(category,false,v->choose("Category",new String[]{"All categories","Lecture Notes","Exam Prep","Lab Manual","Assignment Guide","Reference","Project Notes"},s->{category=s;filter();}));
+        categories=button(category,false,v->chooseSelected("Category",new String[]{"All categories","Lecture Notes","Exam Prep","Lab Manual","Assignment Guide","Reference","Project Notes"},category,s->{category=s;filter();}));
         for(Button b:new Button[]{semesters,subjects,categories}){
             b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setSingleLine(true);b.setEllipsize(TextUtils.TruncateAt.END);add(form,b,0);
         }
-        add(form,button("Search",true,v->{filter();if(!results.isEmpty()){search.clearFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(search.getWindowToken(),0);go(3);}}),0);
+        add(form,button("Search",true,v->{filter();if(!results.isEmpty()){search.clearFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(search.getWindowToken(),0);list.setSelectionFromTop(1,dp(BAR_SPACE));}}),0);
         add(block,form,0);
         status=text("",13,false);add(tools,status,1);
         saved=link("Saved",v->{onlySaved=!onlySaved;filter();});
         refresh=link("Refresh",v->update(false));add(tools,saved,0);add(tools,refresh,0);add(block,tools,0);
-        search.setOnFocusChangeListener((v,focus)->{if(focus)list.post(()->go(2));});
+        search.setOnFocusChangeListener((v,focus)->{if(focus)list.post(()->list.setSelectionFromTop(0,0));});
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
-            public void onTextChanged(CharSequence s,int a,int b,int c){filter();if(search.hasFocus())go(2);}
+            public void onTextChanged(CharSequence s,int a,int b,int c){filter();if(search.hasFocus())list.setSelectionFromTop(0,0);}
             public void afterTextChanged(Editable e){}
         });
     }
@@ -304,6 +435,8 @@ public class MainActivity extends Screen {
     @Override public void onCreate(Bundle data){
         super.onCreate(data);
         bookmarks=getSharedPreferences("saved",MODE_PRIVATE);
+        branch=getSharedPreferences("ui",MODE_PRIVATE).getString("branch","All branches");
+        if(data!=null)page=Page.valueOf(data.getString("page","HOME"));
         buildLibrary();
         if(data!=null){
             branch=data.getString("branch");semester=data.getString("semester");subject=data.getString("subject");category=data.getString("category");
@@ -313,16 +446,78 @@ public class MainActivity extends Screen {
         update(true);
     }
     void buildLibrary(){
-        LinearLayout root=screen();toolbar(root);
+        LinearLayout root=screen();
+        FrameLayout viewport=new FrameLayout(this);
+        add(root,viewport,1);
+        LinearLayout bar=toolbar();
         list=new ListView(this);list.setItemsCanFocus(true);list.setDivider(null);list.setDividerHeight(dp(8));
         list.setPadding(dp(2),0,dp(2),dp(12));list.setClipToPadding(false);list.setVerticalScrollBarEnabled(false);
-        home();library();list.setAdapter(adapter);
+        header=stack(true);
+        home();semesterScreen();library();mountPage();
+        list.addHeaderView(header,null,true);
+        list.setAdapter(adapter);
         list.setTranscriptMode(AbsListView.TRANSCRIPT_MODE_DISABLED);
-        list.setOnScrollListener(new AbsListView.OnScrollListener(){
-            public void onScrollStateChanged(AbsListView v,int state){}
-            public void onScroll(AbsListView v,int start,int visible,int total){invalidateLenses(v);}
-        });
-        add(root,list,1);
+        viewport.addView(list,-1,-1);
+        FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);
+        layout.bottomMargin=dp(6);
+        viewport.addView(bar,layout);
+        list.setOnScrollListener(new NavigationScroll(bar));
+    }
+
+    // ListView recycles variable-height rows. Track a common row across frames
+    // rather than estimating the offset from the number of visible items.
+    final class NavigationScroll implements AbsListView.OnScrollListener {
+        final View bar;
+        final int threshold=dp(12);
+        final android.view.accessibility.AccessibilityManager accessibility=
+            getSystemService(android.view.accessibility.AccessibilityManager.class);
+        int first=-1,last,firstTop,lastTop,travel;
+        boolean hidden;
+        NavigationScroll(View bar){
+            this.bar=bar;
+            bar.getViewTreeObserver().addOnGlobalFocusChangeListener((old,next)->{
+                if(bar.hasFocus())show(true);
+            });
+        }
+        public void onScrollStateChanged(AbsListView view,int state){}
+        public void onScroll(AbsListView view,int start,int count,int total){
+            if(count==0)return;
+            int end=start+count-1;
+            int top=view.getChildAt(0).getTop();
+            int delta=0;
+            if(first>=0){
+                if(first>=start && first<=end)
+                    delta=firstTop-view.getChildAt(first-start).getTop();
+                else if(last>=start && last<=end)
+                    delta=lastTop-view.getChildAt(last-start).getTop();
+                else delta=start>first?threshold:-threshold;
+            }
+            first=start;last=end;firstTop=top;lastTop=view.getChildAt(count-1).getTop();
+            if(delta!=0)invalidateLenses(view);
+            if((start==0 && top>=0)||bar.hasFocus()||accessibility.isTouchExplorationEnabled()){
+                show(true);
+                return;
+            }
+            travel=hidden?Math.min(0,travel+delta):Math.max(0,travel+delta);
+            if(Math.abs(travel)>=threshold)show(hidden);
+        }
+        void show(boolean visible){
+            travel=0;
+            if(visible!=hidden)return;
+            hidden=!visible;
+            float y=visible?0:-bar.getHeight()-dp(6),alpha=visible?1:0;
+            bar.animate().cancel();
+            bar.setVisibility(View.VISIBLE);
+            if(!android.animation.ValueAnimator.areAnimatorsEnabled()){
+                bar.setTranslationY(y);
+                bar.setAlpha(alpha);
+                if(hidden)bar.setVisibility(View.INVISIBLE);
+                return;
+            }
+            bar.animate().translationY(y).alpha(alpha).setDuration(280)
+                .setInterpolator(new android.view.animation.PathInterpolator(.22f,.8f,.3f,1f))
+                .withEndAction(()->{if(hidden)bar.setVisibility(View.INVISIBLE);}).start();
+        }
     }
 
     boolean switching;
@@ -354,6 +549,7 @@ public class MainActivity extends Screen {
     }
     @Override protected void onSaveInstanceState(Bundle b){
         super.onSaveInstanceState(b);
+        b.putString("page",page.name());
         b.putString("branch",branch);b.putString("semester",semester);b.putString("subject",subject);b.putString("category",category);
         b.putBoolean("saved",onlySaved);b.putString("query",search.getText().toString());
         b.putInt("first",list.getFirstVisiblePosition());if(list.getChildCount()>0)b.putInt("offset",list.getChildAt(0).getTop());

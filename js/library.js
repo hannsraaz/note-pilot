@@ -110,7 +110,7 @@ function renderSemesterNotes(limit = libraryLimit) {
   });
 }
 
-async function loadBrowseResults() {
+async function loadBrowseResults(quiet = false) {
   const request = ++browseRequest;
   const semester = elements.semesterFilter.value;
   if (semesterLibrary?.semester === semester) {
@@ -120,7 +120,7 @@ async function loadBrowseResults() {
   semesterLibrary = null;
   selectedSubject = null;
   subjectPanel.hidden = subjectSummary.hidden = true;
-  renderSkeletons(elements.notesGrid, 6);
+  if (quiet !== true) renderSkeletons(elements.notesGrid, 6);
   if (semester === "all") {
     return loadLibrary("/api/notes", {
       branch: getBranch(),
@@ -172,4 +172,9 @@ document.addEventListener("branchchange", () => {
   loadBrowseResults();
 });
 
+document.addEventListener("notechange", ({detail}) => {
+  if (!detail.type) return;
+  semesterLibrary = null;
+  loadBrowseResults(true);
+});
 initShellPage({ onAuthResolved: loadBrowseResults });

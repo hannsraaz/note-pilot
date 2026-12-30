@@ -10,7 +10,7 @@ const email = "private@example.test";
 const date = "2026-01-02T00:00:00.000Z";
 const author = { localId: "owner", displayName: "Sam", email };
 const root = "projects/demo-test/databases/(default)/documents/";
-const doc = (name, fields) => ({ name: root + name, fields: toFirestoreFields(fields) });
+const doc = (name, fields) => ({ updateTime:date, name: root + name, fields: toFirestoreFields(fields) });
 const note = { title: "Math", uploaderId: "owner", uploaderName: "Sam", uploaderEmail: email,
   uploaderPhotoURL: "https://example.test/avatar", subject: "Math", createdAt: date };
 const comment = { text: "Thanks", userName: "Sam", userId: "owner", userEmail: email, createdAt: date };
@@ -30,6 +30,11 @@ function mockFirebase(t, name = "Sam") {
     if (path.endsWith(":batchGet")) return Response.json([{ found: oldNote }]);
     if (path.endsWith(":runQuery")) return Response.json([{ document:
       path.includes("/users/") ? saved : path.includes("/notes/n:") ? oldComment : oldNote }]);
+    if (path.endsWith(":commit")) {
+      writes.push(JSON.parse(options.body).writes[0].update.fields);
+      return Response.json({writeResults:[{},{updateTime:date}]});
+    }
+    if (path.includes("/comments/")) return Response.json({}, {status:404});
     if (options.method === "PATCH") return Response.json({});
     if (options.method === "POST") {
       const { fields } = JSON.parse(options.body);

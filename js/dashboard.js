@@ -2,8 +2,9 @@ import { initShellPage, setLoading, showToast } from "./modules/app.js";
 import { getUserProfile } from "./modules/auth.js";
 import {
   createNotePager,
+  fetchNoteById,
   renderBranchFields,
-  toggleSavedNote,
+  setInteraction,
   updateNoteRecord
 } from "./modules/notes.js";
 import { deletePublishedNote } from "./modules/storage.js";
@@ -138,11 +139,8 @@ qs("#uploadsGrid")?.addEventListener("click", async (event) => {
       } else {
         showToast(linked ? "Note removed. The Drive PDF is unchanged." : "Note and PDF deleted.", "success");
       }
-      try {
-        await loadDashboard(activeUser);
-      } catch {
-        showToast("Note deleted, but the dashboard could not refresh. Reload the page.", "error");
-      }
+      loadSaved.remove(note.id);
+      loadUploads.remove(note.id);
     } catch (error) {
       showToast(`${error.message} PDF deletion was not attempted. Refresh to check the note.`, "error");
     } finally {
@@ -158,21 +156,57 @@ qs("#savedGrid")?.addEventListener("click", async (event) => {
     return;
   }
 
+  const id = button.dataset.noteId;
+  if (removing.has(id)) return;
+  removing.add(id);
+  const row = button.closest("article");
+  row.hidden = true;
   try {
-    setLoading(true, "Updating your saved notes...");
-    const id = button.dataset.noteId;
-    const saved = await toggleSavedNote(id, activeUser.uid);
-    if (saved) {
-      showToast("This note is still saved. Refresh to check your bookmarks.", "error");
-      return;
-    }
+    await setInteraction(id, "saved", false);
     loadSaved.remove(id);
-    showToast("Saved note removed.", "success");
   } catch (error) {
+    row.hidden = false;
     showToast(error.message, "error");
-  } finally {
-    setLoading(false);
+  } finally { removing.delete(id); }
+});
+
+const removing = new Set();
+const edits = new Map();
+async function patchNote(id) {
+  if (!loadSaved.get(id) && !loadUploads.get(id)) return;
+  const request = fetchNoteById(id);
+  edits.set(id, request);
+  const note = await request;
+  if (edits.get(id) !== request) return;
+  edits.delete(id);
+  if (note) {
+    loadSaved.patch(note);
+    loadUploads.patch(note);
   }
+}
+
+document.addEventListener("notechange", ({detail}) => {
+  if (!activeUser || removing.has(detail.id)) return;
+  const item = loadUploads.get(detail.id);
+  const stats = loadUploads.stats();
+  if (item && stats) {
+    for (const [total,key] of [["likes","likeCount"],["downloads","downloadCount"]]) {
+      if (!(key in detail)) continue;
+      const version = detail.version.replace(/Z$/, "");
+      if (version < (item[key + "Version"] || item._updateTime || "").replace(/Z$/, "")) continue;
+      stats[total] = Math.max(0,stats[total] + detail[key] - (item[key] || 0));
+      item[key] = detail[key];
+      item[key + "Version"] = version;
+      updateStats(stats);
+    }
+  }
+  if (detail.type === "delete" || detail.saved === false) loadSaved.remove(detail.id);
+  if (detail.type === "delete") loadUploads.remove(detail.id);
+  if (detail.type === "edit") void patchNote(detail.id);
+  if (detail.saved === true || detail.type === "resume")
+    loadSaved("/api/users/" + activeUser.uid + "/saved", {summary:"true"}, {requiresAuth:true});
+  if (detail.type === "resume" || (detail.type === "create" && detail.uploaderId === activeUser.uid))
+    loadUploads("/api/users/" + activeUser.uid + "/uploads", {summary:"true"});
 });
 
 editForm?.addEventListener("submit", async (event) => {
@@ -206,7 +240,7 @@ editForm?.addEventListener("submit", async (event) => {
       activeUser.uid
     );
     closeEditModal();
-    await loadDashboard(activeUser);
+    await patchNote(String(formData.get("noteId")));
     showToast("Note updated successfully.", "success");
   } catch (error) {
     showToast(error.message, "error");

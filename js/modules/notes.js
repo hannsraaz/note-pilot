@@ -210,8 +210,21 @@ export function createNotePager(button, render, renderHomeSummary) {
     button.textContent = "Load More";
     status.textContent = "";
   };
+  start.get = id => current?.notes.get(id);
+  start.stats = () => current?.stats;
+  start.patch = note => {
+    const item = start.get(note.id);
+    if (!item) return;
+    Object.assign(item, note);
+    render([...current.notes.values()], {stats:current.stats, hasMore:!current.finished});
+  };
   start.remove = id => {
+    const item = start.get(id);
     if (!current?.notes.delete(id)) return;
+    for (const [total,key] of [["likes","likeCount"],["downloads","downloadCount"]]) {
+      if (current.stats && total in current.stats)
+        current.stats[total] = Math.max(0,current.stats[total] - (item[key] || 0));
+    }
     current.removed.add(id);
     if (current.stats) current.stats.total = Math.max(0, current.stats.total - 1);
     render([...current.notes.values()], { stats: current.stats, hasMore: !current.finished });
@@ -232,11 +245,14 @@ export async function getUserEngagementState(noteId, userId) {
     return { liked: false, saved: false };
   }
 
-  try {
-    return await apiRequest(`/api/notes/${noteId}/engagement`);
-  } catch {
-    return { liked: false, saved: false };
-  }
+  return apiRequest(`/api/notes/${noteId}/engagement`, {requiresAuth:true});
+}
+
+export function setInteraction(noteId, key, value) {
+  const action = key === "liked" ? "like" : "save";
+  return apiRequest("/api/notes/" + encodeURIComponent(noteId) + "/" + action, {
+    method:"POST", requiresAuth:true, body:{[key]:value}
+  });
 }
 
 export async function toggleLikeNote(noteId, userId) {
@@ -305,7 +321,27 @@ export function createCommentPager(noteId, render) {
 
   return {
     load,
+    async refresh() {
+      if (loading) return;
+      const snapshot = new Map(visible);
+      try {
+        const page = await apiRequest("/api/notes/" + noteId + "/comments?paginated=true&limit=20");
+        for (const [id, item] of snapshot) {
+          if (!item.pending && visible.get(id) === item && !page.hasMore) visible.delete(id);
+        }
+        for (const item of page.comments) if (!removed.has(item.id)) visible.set(item.id, item);
+        const ordered = [...visible.values()].sort((a,b) => Date.parse(b.createdAt)-Date.parse(a.createdAt));
+        visible.clear();
+        for (const item of ordered) visible.set(item.id,item);
+        update();
+      } catch { /* Retain the loaded discussion while disconnected. */ }
+    },
+    discard(id) {
+      visible.delete(id);
+      update();
+    },
     prepend(comment) {
+      if (removed.has(comment.id)) return;
       const previous = [...visible.values()];
       visible.clear();
       visible.set(comment.id, comment);
@@ -320,11 +356,11 @@ export function createCommentPager(noteId, render) {
   };
 }
 
-export async function addCommentToNote(noteId, user, text) {
+export async function addCommentToNote(noteId, user, text, requestId = crypto.randomUUID()) {
   return await apiRequest(`/api/notes/${noteId}/comments`, {
     method: "POST",
     requiresAuth: true,
-    body: { text }
+    body: { text, requestId }
   });
 }
 

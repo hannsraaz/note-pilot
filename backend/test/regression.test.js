@@ -7,9 +7,11 @@ const origin = 'https://notepilot.test';
 const env = { FIREBASE_API_KEY: 'fake', FIREBASE_PROJECT_ID: 'demo-test', ALLOWED_ORIGIN: origin };
 const user = { localId: 'student', email: 'student@example.test', displayName: 'Sam' };
 const lookup = ['POST accounts:lookup', { users: [user] }];
-const note = { name: 'notes/n', fields: { uploaderId: { stringValue: 'student' }, title: { stringValue: 'Math' } } };
+const note = { updateTime:'v1', name: 'notes/n', fields: { uploaderId: { stringValue: 'student' }, title: { stringValue: 'Math' } } };
 const readNote = ['GET notes/n', note];
-const counter = ['PATCH notes/n', {}];
+const commit = 'POST projects/demo-test/databases/(default)/documents:commit';
+const counter = [commit, {writeResults:[{}, {updateTime:'v2'}]}];
+const readComment = ['GET notes/n/comments/c', {updateTime:'v1', fields:{userId:{stringValue:'student'}}}];
 const links = {
   fileUrl: 'https://drive.google.com/file/d/example/view',
   downloadUrl: 'https://drive.google.com/uc?export=download&id=example',
@@ -173,9 +175,8 @@ for (const [scenario, steps, status] of [
   ['failed note read', [lookup, ['GET notes/n', {}, 503]], 503],
   ['missing ownership data', [lookup, ['GET notes/n', {}]], 503],
   ['failed comment list', [lookup, readNote, ['GET notes/n/comments', {}, 503]], 503],
-  ['failed comment removal', [lookup, readNote, commentList, ['DELETE notes/n/comments/c', {}, 403]], 503],
-  ['failed counter update', [lookup, readNote, commentList, ['DELETE notes/n/comments/c', {}],
-    readNote, ['PATCH notes/n', {}, 503]], 503],
+  ['failed comment removal', [lookup, readNote, commentList, readNote, readComment, [commit, {}, 403], readNote], 503],
+  ['failed counter update', [lookup, readNote, commentList, readNote, readComment, [commit, {}, 503]], 503],
   ['failed parent deletion', [lookup, readNote, noComments, ['DELETE notes/n', {}, 503]], 502]
 ]) {
   test(scenario + ' stops the deletion sequence before Drive', async t => {
@@ -222,8 +223,8 @@ for (const [field, collection, toggle] of [
   test(field + ' toggles on and off for the signed-in user', async t => {
     const path = 'users/student/' + collection + '/n';
     const { api, notes, responses } = await setup(t,
-      lookup, readNote, ['GET ' + path, {}, 404], ['PATCH ' + path, {}], counter,
-      lookup, readNote, ['GET ' + path, {}], ['DELETE ' + path, {}], counter);
+      lookup, readNote, ['GET ' + path, {}, 404], counter,
+      lookup, readNote, ['GET ' + path, {updateTime:'v1'}], counter);
     api.setStoredSession('id');
     for (const state of [true, false]) {
       assert.equal(await notes[toggle]('n', 'student'), state);
@@ -237,12 +238,12 @@ test('comment author can post, read and delete a comment', async t => {
     text: { stringValue: 'Thanks' }, userId: { stringValue: 'student' }
   } };
   const { api, notes, requests, responses } = await setup(t,
-    lookup, ['POST notes/n/comments', comment], readNote, counter,
+    lookup, readNote, ['GET notes/n/comments/fixture-comment-01', {}, 404], counter,
     ['GET notes/n/comments', { documents: [comment] }],
-    lookup, ['GET notes/n/comments/c', comment], readNote, ['DELETE notes/n/comments/c', {}], readNote, counter);
+    lookup, readNote, readComment, counter);
   api.setStoredSession('id');
-  await notes.addCommentToNote('n', { uid: 'student' }, 'Thanks');
-  assert.equal((await requests[1].json()).fields.text.stringValue, 'Thanks');
+  await notes.addCommentToNote('n', { uid: 'student' }, 'Thanks', 'fixture-comment-01');
+  assert.equal((await requests[3].json()).writes[0].update.fields.text.stringValue, 'Thanks');
   assert.equal(responses[0].status, 201);
   const comments = await notes.fetchComments('n');
   assert.deepEqual(comments.map(c => c.text), ['Thanks']);

@@ -1,4 +1,6 @@
-import { initShellPage, setLoading, showToast } from "./modules/app.js";
+import { interaction } from "./modules/sync.js";
+import { getStoredUser } from "./modules/api.js";
+import { initShellPage, showToast } from "./modules/app.js";
 import {
   addCommentToNote,
   deleteCommentFromNote,
@@ -7,8 +9,7 @@ import {
   fetchRelatedNotes,
   getUserEngagementState,
   recordNoteDownload,
-  toggleLikeNote,
-  toggleSavedNote
+  setInteraction
 } from "./modules/notes.js";
 import {
   paintAvatar,
@@ -38,6 +39,7 @@ let currentEngagement = { liked: false, saved: false };
 function updateEngagementButtons() {
   likeButton.setAttribute("aria-pressed", String(currentEngagement.liked));
   likeButton.querySelector("span").textContent = currentEngagement.liked ? "Liked" : "Like";
+  saveButton.setAttribute("aria-pressed", String(currentEngagement.saved));
   saveButton.textContent = currentEngagement.saved ? "Saved" : "Bookmark";
 }
 
@@ -68,7 +70,7 @@ function updateNoteUI(note) {
   downloadButton.href = fileLinks.downloadUrl || "#";
 
   if (fileLinks.previewUrl) {
-    previewFrame.src = fileLinks.previewUrl;
+    if (previewFrame.getAttribute("src") !== fileLinks.previewUrl) previewFrame.src = fileLinks.previewUrl;
     previewFrame.classList.remove("hidden");
     previewFallback.classList.add("hidden");
   } else {
@@ -90,16 +92,94 @@ const discussion = createCommentPager(noteId, (comments, { loading, finished, fa
 
 moreComments.addEventListener("click", discussion.load);
 
+const actions = {};
+let revision = 0;
+let latestRead = 0;
+function prepareAction(key, button, field, selector) {
+  const uid = activeUser.uid;
+  actions[key] = interaction({
+    key, initial:currentEngagement[key], count:currentNote[field],
+    online:() => navigator.onLine !== false,
+    write(value) {
+      if (uid !== getStoredUser()?.uid) throw Object.assign(new Error("Please sign in again."), {status:401});
+      return setInteraction(noteId, key, value);
+    },
+    paint(value, count, pending) {
+      currentEngagement[key] = value;
+      currentNote[field] = count;
+      button.setAttribute("aria-busy", String(pending));
+      button.setAttribute("aria-pressed", String(value));
+      qs(selector).textContent = String(count);
+      updateEngagementButtons();
+    },
+    failed(error) { showToast(error.message, "error"); }
+  });
+  button.disabled = false;
+}
+
 async function refreshEngagementState() {
-  if (!currentNote) {
+  if (!activeUser || !currentNote) return;
+  const start = revision;
+  const request = ++latestRead;
+  try {
+    const state = await getUserEngagementState(noteId, activeUser.uid);
+    if (request !== latestRead || start !== revision) return;
+    if (actions.liked) {
+      for (const action of Object.values(actions)) action.merge({...state,version:currentNote._updateTime});
+    } else {
+      currentEngagement = state;
+      prepareAction("liked", likeButton, "likeCount", "#detailLikes");
+      prepareAction("saved", saveButton, "bookmarkCount", "#detailBookmarks");
+      updateEngagementButtons();
+    }
+  } catch { showToast("Could not sync your bookmarks and likes. Reconnect to retry.", "error"); }
+}
+
+window.addEventListener("online", () => {
+  for (const action of Object.values(actions)) action.resume();
+  if (!actions.liked) void refreshEngagementState();
+});
+
+let metadataRequest = 0;
+document.addEventListener("notechange", async ({detail:event}) => {
+  if (!currentNote || (event.id !== noteId && event.type !== "resume")) return;
+  if (event.type === "delete") {
+    likeButton.disabled = saveButton.disabled = true;
+    showToast("This note has been removed.", "error");
     return;
   }
-
-  currentEngagement = activeUser
-    ? await getUserEngagementState(noteId, activeUser.uid)
-    : { liked: false, saved: false };
-  updateEngagementButtons();
-}
+  if (event.type === "edit" || event.type === "resume") {
+    const request = ++metadataRequest;
+    const start = revision;
+    const note = await fetchNoteById(noteId);
+    if (!note || request !== metadataRequest) return;
+    if (start !== revision) {
+      for (const key of ["likeCount","bookmarkCount","downloadCount"]) note[key] = currentNote[key];
+    }
+    currentNote = note;
+    updateNoteUI(note);
+    for (const action of Object.values(actions)) action.merge({...note, version:note._updateTime});
+    if (event.type === "resume") {
+      void refreshEngagementState();
+      void discussion.refresh();
+    }
+    return;
+  }
+  revision++;
+  if (event.removed) discussion.remove(event.removed);
+  if (event.comment) discussion.prepend(event.comment);
+  if (event.downloadCount != null) {
+    currentNote.downloadCount = Math.max(currentNote.downloadCount || 0, event.downloadCount);
+    qs("#detailDownloads").textContent = String(currentNote.downloadCount);
+  }
+  if (actions.liked) {
+    for (const action of Object.values(actions)) action.merge(event);
+  } else {
+    if (event.likeCount != null) qs("#detailLikes").textContent = String(currentNote.likeCount = event.likeCount);
+    if (event.bookmarkCount != null) qs("#detailBookmarks").textContent = String(currentNote.bookmarkCount = event.bookmarkCount);
+    if (activeUser) void refreshEngagementState();
+  }
+});
 
 function updateCommentComposerState() {
   if (!activeUser) {
@@ -122,7 +202,7 @@ async function loadNotePage() {
 
   currentNote = note;
   updateNoteUI(note);
-  await refreshEngagementState();
+  void refreshEngagementState();
   void discussion.load();
 
   const related = await fetchRelatedNotes(note);
@@ -132,43 +212,17 @@ async function loadNotePage() {
   });
 }
 
-likeButton?.addEventListener("click", async () => {
-  if (!activeUser) {
-    window.location.href = `./login.html?redirect=${encodeURIComponent(`note.html?id=${noteId}`)}`;
-    return;
-  }
-
-  try {
-    setLoading(true, "Updating likes...");
-    currentEngagement.liked = await toggleLikeNote(noteId, activeUser.uid);
-    currentNote = await fetchNoteById(noteId);
-    updateNoteUI(currentNote);
-    updateEngagementButtons();
-  } catch (error) {
-    showToast(error.message, "error");
-  } finally {
-    setLoading(false);
-  }
-});
-
-saveButton?.addEventListener("click", async () => {
-  if (!activeUser) {
-    window.location.href = `./login.html?redirect=${encodeURIComponent(`note.html?id=${noteId}`)}`;
-    return;
-  }
-
-  try {
-    setLoading(true, "Updating bookmarks...");
-    currentEngagement.saved = await toggleSavedNote(noteId, activeUser.uid);
-    currentNote = await fetchNoteById(noteId);
-    updateNoteUI(currentNote);
-    updateEngagementButtons();
-  } catch (error) {
-    showToast(error.message, "error");
-  } finally {
-    setLoading(false);
-  }
-});
+for (const [button,key] of [[likeButton,"liked"],[saveButton,"saved"]]) {
+  button.addEventListener("click", () => {
+    if (!activeUser) {
+      location.href = "./login.html?redirect=" + encodeURIComponent("note.html?id=" + noteId);
+      return;
+    }
+    revision++;
+    actions[key]?.set();
+    if (!navigator.onLine) showToast("Pending until you reconnect. Keep this page open.");
+  });
+}
 
 openButton?.addEventListener("click", (event) => {
   if (getNoteFileLinks(currentNote || {}).openUrl) {
@@ -201,41 +255,47 @@ commentForm?.addEventListener("submit", async (event) => {
     return;
   }
 
+  const text = commentText.value.trim();
+  if (!text) return;
+  const requestId = crypto.randomUUID();
+  commentText.value = "";
+  discussion.prepend({ id:requestId, pending:true, text, userName:activeUser.displayName,
+    createdAt:new Date().toISOString() });
   try {
-    setLoading(true, "Posting your comment...");
-    const comment = await addCommentToNote(noteId, activeUser, commentText.value);
-    commentText.value = "";
+    const comment = await addCommentToNote(noteId, activeUser, text, requestId);
+    if (comment.id !== requestId) discussion.discard(requestId);
     discussion.prepend(comment);
-    showToast("Comment added.", "success");
   } catch (error) {
+    discussion.discard(requestId);
+    if (!commentText.value) commentText.value = text;
     showToast(error.message, "error");
-  } finally {
-    setLoading(false);
   }
 });
 
-commentsList?.addEventListener("click", async (event) => {
+commentsList?.addEventListener("click", async event => {
   const button = event.target.closest("[data-comment-action='delete']");
-
-  if (!button || !activeUser) {
-    return;
-  }
-
+  if (!button || !activeUser || button.disabled) return;
+  button.disabled = true;
+  const row = button.closest("article");
+  row.style.display = "none";
   try {
-    setLoading(true, "Removing your comment...");
     await deleteCommentFromNote(noteId, button.dataset.commentId, activeUser.uid);
     discussion.remove(button.dataset.commentId);
-    showToast("Comment deleted.", "success");
   } catch (error) {
+    row.style.removeProperty("display");
+    button.disabled = false;
     showToast(error.message, "error");
-  } finally {
-    setLoading(false);
   }
 });
 
 initShellPage({
   onAuthResolved: async (user) => {
+    for (const key of Object.keys(actions)) {
+      actions[key].dispose();
+      delete actions[key];
+    }
     activeUser = user;
+    likeButton.disabled = saveButton.disabled = !!user;
     updateCommentComposerState();
 
     try {

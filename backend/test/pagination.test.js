@@ -186,6 +186,19 @@ function mockBookmarks(t, count) {
   return state;
 }
 
+test("native bookmark IDs skip all parent-note reads and still enforce ownership", async t => {
+  const state = mockBookmarks(t, 35);
+  const read = token => worker.fetch(new Request("https://api.test/api/users/alice/saved?paginated=true&idsOnly=true", {
+    headers:{Authorization:"Bearer " + token}
+  }), env, {});
+  assert.equal((await read("bob")).status,401);
+  const page = await (await read("alice")).json();
+  assert.equal(page.notes.length,30);
+  assert.ok(page.hasMore && page.nextCursor);
+  assert.deepEqual(Object.keys(page.notes[0]),["id"]);
+  assert.deepEqual(state.batches,[]);
+});
+
 function savedRequest(cursor = '', token = 'alice', paginated = true) {
   const params = new URLSearchParams({ cursor, paginated });
   return worker.fetch(new Request('https://api.test/api/users/alice/saved?' + params, {
@@ -278,9 +291,13 @@ function mockComments(t, count) {
     if (pathname.endsWith('accounts:lookup')) {
       return Response.json({ users: [{ localId: JSON.parse(options.body).idToken }] });
     }
+    if (pathname.endsWith(':commit')) {
+      assert.ok(JSON.parse(options.body).writes[0].delete.endsWith('/comments/0000'));
+      return Response.json({writeResults:[{}, {updateTime:'v2'}]});
+    }
     if (method === 'DELETE' || method === 'PATCH') return Response.json({});
     if (pathname.endsWith('/notes/n')) {
-      return Response.json({ name: prefix + 'n', fields: { uploaderId: { stringValue: 'owner' } } });
+      return Response.json({ updateTime:'v1', name: prefix + 'n', fields: { uploaderId: { stringValue: 'owner' } } });
     }
     if (pathname.endsWith('/comments/0000')) return Response.json(docs[0]);
     if (pathname.endsWith('/comments')) {
@@ -369,7 +386,7 @@ test('legacy comments still return arrays and parent cleanup never invokes the p
   assert.equal(response.status, 200);
   assert.equal(requests.filter(([, path]) => path.endsWith('/comments')).length, 2);
   assert.ok(!requests.some(([, path]) => path.includes(':run')));
-  assert.ok(requests.some(([method, path]) => method === 'DELETE' && path.endsWith('/comments/0000')));
+  assert.ok(requests.some(([method, path]) => method === 'POST' && path.endsWith(':commit')));
 });
 
 test('unrelated user cannot delete a comment and guests cannot post or delete', async t => {

@@ -382,7 +382,10 @@ function readComment(doc) {
 
 function readNote(doc) {
   const note = readPublicRecord(doc, "uploaderEmail");
-  if (note) note.uploaderName = publicName(note.uploaderName);
+  if (note) {
+    note.uploaderName = publicName(note.uploaderName);
+    delete note.lastCommentId;
+  }
   if (note && !note.branches?.length) note.branches = legacyBranches(note.subject);
   return note;
 }
@@ -459,7 +462,8 @@ export async function queryNotes({ filter, branch, semester, category, search, l
   do {
     const batchSize = term ? 100 : size + 1;
     // Legacy clients filter complete Firestore pages locally, including limit=all.
-    const docs = paginated
+    const simpleFilter = filters.length === 1 && filters[0].fieldFilter.field.fieldPath === "semester";
+    const docs = paginated || simpleFilter
       ? await readNoteDocuments(env, filters, start, batchSize)
       : await listNoteDocuments(env);
     for (const doc of docs) {
@@ -646,93 +650,92 @@ export async function getUserEngagement(noteId, userId, env, idToken) {
     firestoreFetch(`${base}/users/${userId}/savedNotes/${noteId}?key=${env.FIREBASE_API_KEY}`, {}, idToken)
   ]);
 
+  if ([likeRes, saveRes].some(r => ![200,404].includes(r.status))) throw failure("Could not read engagement.");
   return {
     liked: likeRes.status === 200,
     saved: saveRes.status === 200
   };
 }
 
-export async function toggleLikeNote(noteId, userId, env, idToken) {
-  const base = getFirestoreBase(env);
-  const note = await getNoteById(noteId, env);
-  if (!note) throw new Error("Note not found.");
+const failure = (message, status = 503) => Object.assign(new Error(message), { status });
 
-  const checkUrl = `${base}/users/${userId}/likedNotes/${noteId}?key=${env.FIREBASE_API_KEY}`;
-  const checkRes = await firestoreFetch(checkUrl, {}, idToken);
-  const alreadyLiked = checkRes.status === 200;
-
-  if (alreadyLiked) {
-    // Unlike
-    await firestoreFetch(checkUrl, { method: "DELETE" }, idToken);
-    const newLikes = Math.max(0, (note.likeCount || 1) - 1);
-    await updateNoteFields(noteId, { likeCount: newLikes, updatedAt: new Date().toISOString() }, env, idToken);
-    return false;
-  } else {
-    // Like
-    await firestoreFetch(checkUrl, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fields: toFirestoreFields({ noteId, createdAt: new Date().toISOString() })
-      })
-    }, idToken);
-    const newLikes = (note.likeCount || 0) + 1;
-    await updateNoteFields(noteId, { likeCount: newLikes, updatedAt: new Date().toISOString() }, env, idToken);
-    return true;
-  }
+function segment(id) {
+  if (!/^[\w.-]{1,256}$/.test(id) || id === "." || id === "..") throw failure("Invalid identifier.", 400);
+  return id;
 }
 
-export async function toggleSaveNote(noteId, userId, env, idToken) {
+async function commit(env, token, writes) {
+  const res = await firestoreFetch(getFirestoreBase(env) + ":commit?key=" + env.FIREBASE_API_KEY, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ writes })
+  }, token);
+  if (res.ok) return res.json();
+  const reason = (await res.json().catch(() => ({}))).error?.status;
+  if (res.status === 409 || ["FAILED_PRECONDITION", "ALREADY_EXISTS", "ABORTED"].includes(reason)) return null;
+  throw failure("Could not confirm this change.", [401,403].includes(res.status) ? res.status : 503);
+}
+
+// A compare-and-swap on the parent serializes changes even across Worker isolates.
+// A stale membership read cannot double-count: creation and deletion are conditional too.
+async function change(noteId, env, token, path, field, decide) {
   const base = getFirestoreBase(env);
-  const note = await getNoteById(noteId, env);
-  if (!note) throw new Error("Note not found.");
-
-  const checkUrl = `${base}/users/${userId}/savedNotes/${noteId}?key=${env.FIREBASE_API_KEY}`;
-  const checkRes = await firestoreFetch(checkUrl, {}, idToken);
-  const alreadySaved = checkRes.status === 200;
-
-  if (alreadySaved) {
-    // Unsave
-    await firestoreFetch(checkUrl, { method: "DELETE" }, idToken);
-    const newCount = Math.max(0, (note.bookmarkCount || 1) - 1);
-    await updateNoteFields(noteId, { bookmarkCount: newCount, updatedAt: new Date().toISOString() }, env, idToken);
-    return false;
-  } else {
-    // Save
-    await firestoreFetch(checkUrl, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fields: toFirestoreFields({ noteId, createdAt: new Date().toISOString() })
-      })
-    }, idToken);
-    const newCount = (note.bookmarkCount || 0) + 1;
-    await updateNoteFields(noteId, { bookmarkCount: newCount, updatedAt: new Date().toISOString() }, env, idToken);
-    return true;
+  const parent = "notes/" + segment(noteId);
+  const name = base.slice(base.indexOf("projects/"));
+  async function read(key) {
+    const res = await firestoreFetch(base + "/" + key + "?key=" + env.FIREBASE_API_KEY, {}, token);
+    if (res.status === 404) return null;
+    if (!res.ok) throw failure("Could not verify the current state.", res.status === 403 ? 403 : 503);
+    return res.json();
   }
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [doc, member] = await Promise.all([read(parent), read(path)]);
+    if (!doc) throw failure("Note not found.", 404);
+    if (!doc.updateTime) throw failure("Missing document version.");
+    const note = readNote(doc);
+    const before = Math.max(0, Number(note[field]) || 0);
+    const { add, data, result } = decide(member, note);
+    if (add === !!member) return { ...result, [field]: before, version: doc.updateTime, changed: false };
+    const count = Math.max(0, before + (add ? 1 : -1));
+    const fields = { [field]: count };
+    if (field === "commentCount") fields.lastCommentId = path.split("/").pop();
+    const target = name + "/" + path;
+    const writes = [
+      add ? { update: { name: target, fields: toFirestoreFields(data) }, currentDocument: { exists: false } }
+          : { delete: target, currentDocument: { updateTime: member.updateTime } },
+      { update: { name: name + "/" + parent, fields: toFirestoreFields(fields) },
+        updateMask: { fieldPaths: Object.keys(fields) }, currentDocument: { updateTime: doc.updateTime } }
+    ];
+    let saved;
+    try {
+      saved = await commit(env, token, writes);
+    } catch (error) {
+      // Rules can evaluate against a newer counter before testing currentDocument.
+      if (error.status !== 403 || (await read(parent))?.updateTime === doc.updateTime) throw error;
+    }
+    if (saved) return { ...result, [field]: count, version: saved.writeResults[1].updateTime, changed: true };
+    await new Promise(resolve => setTimeout(resolve, (5 + Math.random()*12) * 2**attempt));
+  }
+  throw failure("This note is busy. Try again.", 409);
+}
+
+export function setEngagement(noteId, uid, env, token, key, desired) {
+  if (desired !== undefined && typeof desired !== "boolean") throw failure("Expected a boolean state.", 400);
+  const path = 'users/' + segment(uid) + '/' + key + 'Notes/' + segment(noteId);
+  return change(noteId, env, token, path, key === "liked" ? "likeCount" : "bookmarkCount", member => {
+    const add = desired ?? !member;
+    return { add, result: { [key]: add }, data: { noteId, createdAt: new Date().toISOString() } };
+  });
 }
 
 export async function recordDownload(noteId, env, idToken) {
-  const note = await getNoteById(noteId, env);
-  if (!note) return;
-  const newCount = (note.downloadCount || 0) + 1;
-  await updateNoteFields(noteId, { downloadCount: newCount, updatedAt: new Date().toISOString() }, env, idToken);
-}
-
-async function updateNoteFields(noteId, fields, env, idToken) {
   const base = getFirestoreBase(env);
-  const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${k}`).join("&");
-  const url = `${base}/notes/${noteId}?${mask}&key=${env.FIREBASE_API_KEY}`;
-  return firestoreFetch(url, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fields: toFirestoreFields(fields) })
-  }, idToken);
+  const document = base.slice(base.indexOf("projects/")) + "/notes/" + segment(noteId);
+  const saved = await commit(env, idToken, [{ transform: { document, fieldTransforms: [
+    { fieldPath: "downloadCount", increment: { integerValue: "1" } }
+  ] }, currentDocument: { exists: true } }]);
+  if (!saved) throw failure("Download count unavailable.", 409);
+  const write = saved.writeResults[0];
+  return { downloadCount: Number(write.transformResults[0].integerValue), version: write.updateTime };
 }
-
-// ==========================================
-// Comments Operations
-// ==========================================
 
 // The legacy array endpoint and parent-note cleanup still use listComments.
 export async function getCommentPage(noteId, env, { cursor, limit }) {
@@ -826,80 +829,38 @@ export async function listComments(noteId, env, { forDeletion = false } = {}) {
   return comments;
 }
 
-export async function addComment(noteId, text, user, env, idToken) {
-  const commentText = (text || "").trim();
-  if (!commentText) throw new Error("Write a comment before submitting.");
-
-  const base = getFirestoreBase(env);
-  const now = new Date().toISOString();
-
-  const commentData = {
-    text: commentText,
-    userId: user.uid,
-    userName: publicName(user.displayName) || "Student",
-    userPhotoURL: user.photoURL || "",
-    createdAt: now
-  };
-
-  const url = `${base}/notes/${noteId}/comments?key=${env.FIREBASE_API_KEY}`;
-  const res = await firestoreFetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fields: toFirestoreFields(commentData) })
-  }, idToken);
-
-  if (!res.ok) {
-    throw new Error("Failed to post comment.");
-  }
-
-  // Increment commentCount
-  const note = await getNoteById(noteId, env);
-  if (note) {
-    const newCount = (note.commentCount || 0) + 1;
-    await updateNoteFields(noteId, { commentCount: newCount, updatedAt: now }, env, idToken);
-  }
-
-  const created = await res.json();
-  return readComment(created);
+export async function addComment(noteId, text, user, env, idToken, requestId = crypto.randomUUID()) {
+  const value = typeof text === "string" && text.trim();
+  if (!value || !/^[\w-]{16,64}$/.test(requestId)) throw failure("Invalid comment or request ID.", 400);
+  const id = segment(requestId);
+  const data = { text: value, userId: user.uid, userName: publicName(user.displayName) || "Student",
+    userPhotoURL: user.photoURL || "", createdAt: new Date().toISOString() };
+  return change(noteId, env, idToken, 'notes/' + segment(noteId) + '/comments/' + id, "commentCount", member => {
+    const existing = member && readComment(member);
+    if (existing && (existing.userId !== user.uid || existing.text !== value)) throw failure("Comment ID in use.", 409);
+    return { add: true, data, result: existing || { id, ...data, userEmail: "" } };
+  });
 }
 
 export async function deleteComment(noteId, commentId, userId, env, force = false, idToken) {
-  const base = getFirestoreBase(env);
-  const commentUrl = `${base}/notes/${noteId}/comments/${commentId}?key=${env.FIREBASE_API_KEY}`;
-
-  if (!force) {
-    const res = await firestoreFetch(commentUrl, {}, idToken);
-    if (!res.ok) return true;
-    const comment = fromFirestoreDoc(await res.json());
-    const note = await getNoteById(noteId, env);
-
-    if (comment.userId !== userId && note?.uploaderId !== userId) {
-      throw new Error("You can only delete your own comments.");
-    }
+  const path = 'notes/' + segment(noteId) + '/comments/' + segment(commentId);
+  try {
+    return await change(noteId, env, idToken, path, "commentCount", (member, note) => {
+      if (member && fromFirestoreDoc(member).userId !== userId && note.uploaderId !== userId)
+        throw failure("You can only delete your own comments.", 403);
+      return { add: false, result: { success: true } };
+    });
+  } catch (error) {
+    if (force) throw failure("Comment deletion failed. Note deletion stopped.");
+    throw error;
   }
-
-  const deleted = await firestoreFetch(commentUrl, { method: "DELETE" }, idToken);
-  if (force && !deleted.ok) {
-    throw Object.assign(new Error("Comment deletion failed. Note deletion stopped."), { status: 503 });
-  }
-
-  const note = await getNoteById(noteId, env, { forDeletion: force });
-  if (note) {
-    const newCount = Math.max(0, (note.commentCount || 1) - 1);
-    const updated = await updateNoteFields(noteId, { commentCount: newCount, updatedAt: new Date().toISOString() }, env, idToken);
-    if (force && !updated.ok) {
-      throw Object.assign(new Error("Could not update the comment count. Note deletion stopped."), { status: 503 });
-    }
-  }
-
-  return true;
 }
 
 // ==========================================
 // User Saved Notes and Uploads
 // ==========================================
 
-export async function getSavedNotesPage(userId, env, idToken, { limit, cursor }) {
+export async function getSavedNotesPage(userId, env, idToken, { limit, cursor, idsOnly }) {
   const size = Math.max(1, Math.min(30, limit || 30));
   const base = getFirestoreBase(env);
   const parent = `${base}/users/${userId}`;
@@ -974,6 +935,13 @@ export async function getSavedNotesPage(userId, env, idToken, { limit, cursor })
     }
     if (!bookmarks.length) {
       hasMore = false;
+      break;
+    }
+    if (idsOnly) {
+      const selected = bookmarks.slice(0, remaining);
+      notes.push(...selected.map(({id}) => ({id})));
+      after = selected.at(-1);
+      hasMore = selected.length < bookmarks.length;
       break;
     }
     const names = bookmarks.slice(0, remaining).map(item => `${root}/notes/${item.id}`);

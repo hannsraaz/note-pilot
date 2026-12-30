@@ -7,25 +7,61 @@ InstallDir "$LOCALAPPDATA\Programs\NotePilot"
 Icon "NotePilot.ico"
 UninstallIcon "NotePilot.ico"
 SetCompressor /SOLID lzma
-VIProductVersion "2.5.0.0"
+VIProductVersion "2.9.0.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "2.9.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "NotePilot"
 VIAddVersionKey /LANG=1033 "FileDescription" "NotePilot desktop installer"
-VIAddVersionKey /LANG=1033 "FileVersion" "2.5.0"
+VIAddVersionKey /LANG=1033 "FileVersion" "2.9.0"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "NotePilot"
 !define URL "https://hannsraaz.github.io/note-pilot/"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NotePilotWeb"
 !include "MUI2.nsh"
+!include "nsDialogs.nsh"
+Var StartupRefresh
+Var RefreshControl
 !define MUI_ICON "NotePilot.ico"
 !define MUI_UNICON "NotePilot.ico"
 !define MUI_WELCOMEPAGE_TITLE "Install NotePilot"
 !define MUI_WELCOMEPAGE_TEXT "Browse and save college notes from your desktop.$\r$\n$\r$\nSetup creates Start menu and desktop shortcuts for your account. Connect once to load the library. Opened PDFs are saved for offline reading."
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_HEADER_TEXT "Windows privacy policy"
+!define MUI_PAGE_HEADER_SUBTEXT "Review what NotePilot stores and sends before installing."
+!define MUI_LICENSEPAGE_TEXT_TOP "Scroll to read the policy. Use Next to choose startup behavior."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "A copy will be installed with NotePilot."
+!define MUI_LICENSEPAGE_BUTTON "Next >"
+!insertmacro MUI_PAGE_LICENSE "windows-privacy.txt"
+Page custom StartupPage SaveStartup
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TEXT "Open NotePilot from the Start menu or your desktop."
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+
+Function .onInit
+  ; Silent installations default to manual requests.
+  StrCpy $StartupRefresh 0
+  IfSilent done
+  IfFileExists "$INSTDIR\manual-refresh" done
+  StrCpy $StartupRefresh 1
+  done:
+FunctionEnd
+
+Function StartupPage
+  !insertmacro MUI_HEADER_TEXT "Online library" "Choose when NotePilot connects."
+  nsDialogs::Create 1018
+  Pop $0
+  ${NSD_CreateCheckbox} 0 10u 100% 24u "Refresh the catalog and sync signed-in bookmarks on startup"
+  Pop $RefreshControl
+  ${NSD_SetState} $RefreshControl $StartupRefresh
+  ${NSD_CreateLabel} 0 40u 100% 60u "Leave this off to start with your local library. Select Refresh inside the app to connect to NotePilot. Signing in, viewing online PDFs and sharing notes also use the network when requested."
+  Pop $0
+  nsDialogs::Show
+FunctionEnd
+
+Function SaveStartup
+  ${NSD_GetState} $RefreshControl $StartupRefresh
+FunctionEnd
 
 Var Menu
 Var DesktopLink
@@ -49,6 +85,22 @@ Section "NotePilot"
   SetOutPath "$INSTDIR"
   File "NotePilot.ico"
   File "NotePilot.exe"
+  File "windows-privacy.txt"
+  ${If} $StartupRefresh == 0
+    ClearErrors
+    FileOpen $0 "$INSTDIR\manual-refresh" w
+    IfErrors failed
+    FileClose $0
+  ${Else}
+    Delete "$INSTDIR\manual-refresh"
+    IfFileExists "$INSTDIR\manual-refresh" failed
+  ${EndIf}
+  SetOutPath "$INSTDIR\fonts"
+  File "fonts\Poppins-Regular.ttf"
+  File "fonts\Poppins-SemiBold.ttf"
+  File "fonts\Poppins-Bold.ttf"
+  File "fonts\OFL.txt"
+  SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ClearErrors
   CreateShortcut "$Menu" "$INSTDIR\NotePilot.exe" "" "$INSTDIR\NotePilot.ico" 0 SW_SHOWNORMAL "" "NotePilot PDF library"
@@ -56,7 +108,7 @@ Section "NotePilot"
   CreateShortcut "$DesktopLink" "$INSTDIR\NotePilot.exe" "" "$INSTDIR\NotePilot.ico" 0 SW_SHOWNORMAL "" "NotePilot PDF library"
   !ifndef VERIFY
     WriteRegStr HKCU "${KEY}" "DisplayName" "NotePilot"
-    WriteRegStr HKCU "${KEY}" "DisplayVersion" "2.5.0"
+    WriteRegStr HKCU "${KEY}" "DisplayVersion" "2.9.0"
     WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\NotePilot.ico"
     WriteRegStr HKCU "${KEY}" "URLInfoAbout" "${URL}"
     WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -73,6 +125,13 @@ Section "Uninstall"
   !insertmacro LinkPaths
   Delete "$Menu"
   Delete "$DesktopLink"
+  Delete "$INSTDIR\fonts\Poppins-Regular.ttf"
+  Delete "$INSTDIR\fonts\Poppins-SemiBold.ttf"
+  Delete "$INSTDIR\fonts\Poppins-Bold.ttf"
+  Delete "$INSTDIR\fonts\OFL.txt"
+  RMDir "$INSTDIR\fonts"
+  Delete "$INSTDIR\windows-privacy.txt"
+  Delete "$INSTDIR\manual-refresh"
   Delete "$INSTDIR\NotePilot.exe"
   Delete "$INSTDIR\NotePilot.ico"
   Delete "$INSTDIR\Uninstall.exe"

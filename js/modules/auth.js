@@ -51,7 +51,7 @@ export function observeAuthState(callback) {
 
   // Initial verification on startup
   (async () => {
-    await loadRemoteConfig();
+    void loadRemoteConfig();
 
     const storedToken = getStoredToken();
     if (!storedToken) {

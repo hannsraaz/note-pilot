@@ -7,6 +7,7 @@ enabled = true
 
 [durable_objects]
 bindings = [
+  { name = "LIVE", class_name = "LiveNotes" },
   { name = "PDF_STORE", class_name = "PdfStore" },
   { name = "GOOGLE_PAIR", class_name = "GooglePair" }
 ]
@@ -20,6 +21,10 @@ tag = "v2-google-pair"
 new_sqlite_classes = ["GooglePair"]
 
 # Non-sensitive environment variables
+[[migrations]]
+tag = "v3-live"
+new_sqlite_classes = ["LiveNotes"]
+
 [vars]
 ALLOWED_ORIGIN = "https://hannsraaz.github.io,http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000,http://localhost:8787"
 FIREBASE_PROJECT_ID = "notepilot-8ebf4"

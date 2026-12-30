@@ -58,7 +58,7 @@ public class Account extends Screen {
         return out.toString("UTF-8");
     }
 
-    static boolean refreshToken(Context c) {
+    static synchronized boolean refreshToken(Context c) {
         String rt = prefs(c).getString("refreshToken", "");
         if (rt.isEmpty()) return false;
         HttpURLConnection conn = null;
@@ -90,10 +90,11 @@ public class Account extends Screen {
     }
 
     static JSONObject api(Context c, String method, String endpoint, JSONObject body, boolean requiresAuth) throws Exception {
+        String owner = prefs(c).getString("uid","");
         String url = API_BASE + (endpoint.startsWith("/") ? endpoint : "/" + endpoint);
         for (int attempt = 0; attempt < 2; attempt++) {
             String token = prefs(c).getString("token", "");
-            if (requiresAuth && token.isEmpty()) throw new IOException("Please sign in first.");
+            if (requiresAuth && (token.isEmpty() || !owner.equals(prefs(c).getString("uid","")))) throw new IOException("Please sign in first.");
             HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setRequestMethod(method);
             conn.setConnectTimeout(15000);
@@ -131,14 +132,14 @@ public class Account extends Screen {
         Button b = button(label, false, click);
         b.setBackground(null);
         b.setElevation(0);
-        b.setTextColor(accent);
+        b.setTextColor("Delete".equals(label)?alert:linkColor);
         b.setPadding(dp(6), 0, dp(6), 0);
         return b;
     }
 
     TextView heading(String s, int size) {
         TextView t = text(s, size, true);
-        t.setTextColor(accent);
+        t.setTextColor(ink);
         t.setLetterSpacing(-.03f);
         return t;
     }
@@ -162,6 +163,7 @@ public class Account extends Screen {
             e.setGravity(Gravity.TOP | Gravity.START);
         }
         e.setInputType(inputType);
+        e.setTypeface(regularFace);
         e.setPadding(dp(14), dp(10), dp(14), dp(10));
         e.setMinimumHeight(dp(44));
         lens(e, inset, 16);
@@ -171,9 +173,9 @@ public class Account extends Screen {
     View notice(String title, String body) {
         LinearLayout box = stack(true);
         box.setPadding(dp(12), dp(10), dp(12), dp(10));
-        lens(box, dark ? 0x55223656 : 0x355b759e, 16);
+        lens(box, inset, 16);
         TextView h = text(title, 13, true);
-        h.setTextColor(accent);
+        h.setTextColor(ink);
         TextView b = text(body, 13, false);
         b.setTextColor(muted);
         b.setPadding(0, dp(3), 0, 0);
@@ -188,7 +190,12 @@ public class Account extends Screen {
         LinearLayout bar = stack(false);
         lens(bar, pane, 22);
         bar.setPadding(dp(8), dp(6), dp(8), dp(6));
-        add(bar, link("← Back", v -> finish()), 0);
+        LinearLayout navigation = stack(false);
+        add(navigation, button("‹  Back to home", false, v -> {
+            if (!busy) { setResult(RESULT_OK); finish(); }
+        }), 0);
+        add(content, navigation, 0);
+        if (rightLabel == null) return;
         TextView t = heading(title, 17);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
@@ -199,12 +206,14 @@ public class Account extends Screen {
     }
 
     void showAuth(boolean signup) {
+        reloadDashboard=null;
+        live.stop();
         content.removeAllViews();
         ((ScrollView)content.getParent()).scrollTo(0,0);
         topBar(signup ? "Create account" : "Sign in", null, null);
 
         LinearLayout card = stack(true);
-        lens(card, pane, 22);
+        readingSurface(card, 22);
         card.setPadding(dp(16), dp(16), dp(16), dp(18));
         add(card, heading(signup ? "Create your account" : "Sign in to NotePilot", 22), 0);
         TextView sub = text(signup ? "Bookmark notes across devices and publish your PDFs." : "Access your dashboard, bookmarks, and uploads.", 14, false);
@@ -295,18 +304,31 @@ public class Account extends Screen {
 
     View statCard(String name, TextView value) {
         LinearLayout box = stack(true);
-        lens(box, pane, 16);
+        readingSurface(box, 16);
         box.setPadding(dp(12), dp(10), dp(12), dp(10));
         value.setTextSize(22);
-        value.setTextColor(accent);
-        value.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        value.setTextColor(ink);
+        value.setTypeface(titleFace);
         TextView lbl = text(name, 12, false);
         lbl.setTextColor(muted);
+        int color="Saved".equals(name)?highlight:"Likes".equals(name)?alert:"Downloads".equals(name)?success:accent;
+        View marker=new View(this);
+        marker.setBackgroundColor(color);
+        box.addView(marker,dp(24),dp(3));
         add(box, value, 0);
         add(box, lbl, 0);
         return box;
     }
 
+    private java.util.function.Consumer<JSONObject> updateStats;
+    private Runnable reloadDashboard;
+    private boolean removingBookmark;
+    private final Live live = new Live(this, change -> {
+        if (reloadDashboard!=null && updateStats!=null) updateStats.accept(change);
+        if (!removingBookmark && reloadDashboard != null && (change.has("type") || change.has("saved"))) reloadDashboard.run();
+    });
+    @Override protected void onStart(){super.onStart(); if(reloadDashboard!=null)live.start();}
+    @Override protected void onStop(){live.stop();super.onStop();}
     void showDashboard() {
         queue = null;
         content.removeAllViews();
@@ -324,7 +346,7 @@ public class Account extends Screen {
         });
 
         LinearLayout profile = stack(true);
-        lens(profile, pane, 22);
+        readingSurface(profile, 22);
         profile.setPadding(dp(16), dp(14), dp(16), dp(14));
         add(profile, heading(p.getString("displayName", "Student Dashboard"), 21), 0);
         TextView mail = text(p.getString("email", ""), 14, false);
@@ -366,12 +388,29 @@ public class Account extends Screen {
         LinearLayout savedBox = stack(true);
         add(content, savedBox, 0);
 
-        worker.execute(() -> {
+        java.util.Map<String,JSONObject> counters=new java.util.HashMap<>();
+        updateStats=event -> {
+            JSONObject note=counters.get(event.optString("id"));
+            if(note==null)return;
+            for(String field:new String[]{"likeCount","downloadCount"}){
+                if(!event.has(field))continue;
+                String version=event.optString("version").replace("Z","");
+                if(version.compareTo(note.optString(field+"Version",note.optString("_updateTime")).replace("Z",""))<0)continue;
+                TextView label=field.equals("likeCount")?stLikes:stDownloads;
+                int delta=event.optInt(field)-note.optInt(field);
+                try{
+                    label.setText(String.valueOf(Math.max(0,Integer.parseInt(label.getText().toString())+delta)));
+                    note.put(field,event.optInt(field)).put(field+"Version",version);
+                }catch(Exception ignored){}
+            }
+        };
+        reloadDashboard = () -> worker.execute(() -> {
             try {
                 String enc = URLEncoder.encode(uid, "UTF-8");
                 JSONObject uploads = accountPages(this,"/api/users/" + enc + "/uploads?paginated=true&summary=true&limit=50");
                 JSONObject saved = accountPages(this,"/api/users/" + enc + "/saved?paginated=true&summary=true&limit=50");
                 runOnUiThread(() -> {
+                    if(!uid.equals(prefs(this).getString("uid","")))return;
                     status.setText("");
                     JSONObject uStats = uploads.optJSONObject("stats");
                     JSONArray uNotes = uploads.optJSONArray("notes");
@@ -382,6 +421,7 @@ public class Account extends Screen {
                     stDownloads.setText(String.valueOf(uStats != null ? uStats.optInt("downloads") : 0));
                     stSaved.setText(String.valueOf(sStats != null ? sStats.optInt("total") : (sNotes != null ? sNotes.length() : 0)));
 
+                    counters.clear();
                     uploadsBox.removeAllViews();
                     if (uNotes == null || uNotes.length() == 0) {
                         TextView empty = text("No uploads yet. Tap Upload notes to share a PDF.", 13, false);
@@ -391,6 +431,7 @@ public class Account extends Screen {
                     } else {
                         for (int i = 0; i < uNotes.length(); i++) {
                             JSONObject note = uNotes.optJSONObject(i);
+                            counters.put(note.optString("id"),note);
                             add(uploadsBox, noteRow(note, true), 0);
                         }
                     }
@@ -412,11 +453,13 @@ public class Account extends Screen {
                 runOnUiThread(() -> status.setText(e.getMessage()));
             }
         });
+        reloadDashboard.run();
+        live.start();
     }
 
     View noteRow(JSONObject n, boolean owner) {
         LinearLayout card = stack(true);
-        lens(card, pane, 18);
+        readingSurface(card, 18);
         card.setPadding(dp(14), dp(12), dp(14), dp(12));
         add(card, text(n.optString("title", "Untitled"), 16, true), 0);
         TextView meta = text(n.optString("subject") + "  ·  " + n.optString("semester"), 13, false);
@@ -430,14 +473,19 @@ public class Account extends Screen {
             add(row, link("Edit", v -> showNoteForm(n)), 0);
             add(row, link("Delete", v -> confirmDelete(n)), 0);
         } else {
-            add(row, link("Unsave", v -> worker.execute(() -> {
+            add(row, link("Unsave", v -> {
+                if(removingBookmark)return;
+                removingBookmark=true;
+                card.setVisibility(View.GONE);
+                worker.execute(() -> {
                 try {
-                    api(this, "POST", "/api/notes/" + URLEncoder.encode(n.optString("id"), "UTF-8") + "/save", new JSONObject(), true);
-                    runOnUiThread(this::showDashboard);
+                    api(this, "POST", "/api/notes/" + URLEncoder.encode(n.optString("id"), "UTF-8") + "/save", new JSONObject().put("saved",false), true);
+                    runOnUiThread(() -> { removingBookmark=false; if(reloadDashboard!=null)reloadDashboard.run(); });
                 } catch (Exception e) {
-                    runOnUiThread(() -> message(e.getMessage()));
+                    runOnUiThread(() -> {removingBookmark=false;card.setVisibility(View.VISIBLE); message(e.getMessage());});
                 }
-            })), 0);
+                });
+            }), 0);
         }
         add(card, row, 0);
         return card;
@@ -533,6 +581,8 @@ public class Account extends Screen {
     }
 
     void showNoteForm(JSONObject existing) {
+        reloadDashboard=null;
+        live.stop();
         boolean isEdit = existing != null;
         content.removeAllViews();
         ((ScrollView)content.getParent()).scrollTo(0,0);
@@ -541,7 +591,7 @@ public class Account extends Screen {
         queue = isEdit ? null : new UploadQueue(this, submit);
 
         LinearLayout card = stack(true);
-        lens(card, pane, 22);
+        readingSurface(card, 22);
         card.setPadding(dp(16), dp(14), dp(16), dp(18));
 
         final String[] selectedSem = {isEdit && !existing.optString("semester").isEmpty() ? existing.optString("semester") : "Semester 1"};
@@ -563,10 +613,10 @@ public class Account extends Screen {
         semBtn.setOnClickListener(v -> {
             String[] opts = new String[8];
             for (int i = 0; i < 8; i++) opts[i] = "Semester " + (i + 1);
-            choose("Semester", opts, s -> { selectedSem[0] = s; semBtn.setText(s); });
+            chooseSelected("Semester", opts, selectedSem[0], s -> { selectedSem[0] = s; semBtn.setText(s); });
         });
         Button catBtn = button(selectedCat[0], false, null);
-        catBtn.setOnClickListener(v -> choose("Category", CATEGORIES, s -> { selectedCat[0] = s; catBtn.setText(s); }));
+        catBtn.setOnClickListener(v -> chooseSelected("Category", CATEGORIES, selectedCat[0], s -> { selectedCat[0] = s; catBtn.setText(s); }));
         add(card, label("Semester & Category"), 0);
         LinearLayout pickers = stack(false);
         add(pickers, semBtn, 1);
@@ -579,12 +629,14 @@ public class Account extends Screen {
         if (existingBranches != null) {
             for (int i = 0; i < existingBranches.length(); i++) branchSet.add(existingBranches.optString(i));
         } else {
-            branchSet.add("IT");
+            String selected = getSharedPreferences("ui", MODE_PRIVATE).getString("branch", "All branches");
+            branchSet.add(isEdit || "All branches".equals(selected) ? "IT" : selected);
         }
         LinearLayout branchRow = stack(false);
         CheckBox[] branchChecks = new CheckBox[BRANCHES.length];
         for (int i = 0; i < BRANCHES.length; i++) {
             CheckBox cb = new CheckBox(this);
+            cb.setTypeface(regularFace);
             cb.setText(BRANCHES[i]);
             cb.setTextColor(ink);
             cb.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));

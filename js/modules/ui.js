@@ -1,3 +1,4 @@
+import { currentCounts } from "./live.js";
 import { CATEGORIES, SEMESTERS } from "./constants.js";
 import {
   escapeHtml,
@@ -118,6 +119,7 @@ function actionsMarkup(actions = []) {
 }
 
 export function renderNoteCard(note, options = {}) {
+  note = currentCounts({...note});
   const tags = (note.tags || []).slice(0, 3);
   const fileLinks = getNoteFileLinks(note);
   const actions = typeof options.actionsBuilder === "function"
@@ -135,7 +137,7 @@ export function renderNoteCard(note, options = {}) {
     : escapeHtml(getInitials(note.uploaderName || "Student"));
 
   return `
-    <article class="card note-card glass panel" data-refract>
+    <article data-live-id="${escapeHtml(note.id)}" class="card note-card glass panel" data-refract>
       <div class="note-card-top">
         ${note.category ? `<span class="badge-soft">${escapeHtml(note.category)}</span>` : ""}
         ${note.semester ? `<span class="tag-chip">${escapeHtml(note.semester)}</span>` : ""}
@@ -161,8 +163,8 @@ export function renderNoteCard(note, options = {}) {
           </div>
         </div>
         <div class="note-stats">
-          <span>${formatNumber(note.likeCount)} likes</span>
-          <span>${formatNumber(note.downloadCount)} downloads</span>
+          <span data-likes>${formatNumber(note.likeCount)} likes</span>
+          <span data-downloads>${formatNumber(note.downloadCount)} downloads</span>
         </div>
       </div>
       ${actionsMarkup(actions)}
@@ -214,7 +216,7 @@ export function renderComments(container, comments, currentUserId) {
               <p class="muted-copy">${formatDate(comment.createdAt)}</p>
             </div>
           </div>
-          ${comment.userId === currentUserId ? `<button class="button button-ghost" type="button" data-comment-action="delete" data-comment-id="${escapeHtml(comment.id)}">Hold to delete</button>` : ""}
+          ${comment.pending ? "Sending…" : comment.userId === currentUserId ? `<button class="button button-ghost" type="button" data-comment-action="delete" data-comment-id="${escapeHtml(comment.id)}">Hold to delete</button>` : ""}
         </div>
         <div class="comment-item-body">${escapeHtml(comment.text || "")}</div>
       </article>

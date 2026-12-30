@@ -1,4 +1,4 @@
-const rawConfig = window.APP_CONFIG || {};
+const rawConfig = globalThis.window?.APP_CONFIG || {};
 
 const normalizeSection = (section = {}) => ({ ...section });
 
@@ -20,7 +20,12 @@ export const config = {
 
 let remoteConfigLoaded = false;
 
-export async function loadRemoteConfig() {
+let configRequest;
+export function loadRemoteConfig() {
+  return configRequest ??= fetchConfig().finally(() => { configRequest = null; });
+}
+
+async function fetchConfig() {
   if (remoteConfigLoaded) return config;
 
   try {

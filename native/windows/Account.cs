@@ -64,7 +64,15 @@ partial class Pilot {
     }
 
     void SaveSession(SessionData data){
+        var previous=session;
         session=data;
+        if(previous!=session){
+            markRevision++;
+            pendingMarks.Clear();
+            markVersions.Clear();
+            marks.Clear();
+            StartLive();
+        }
         if(data==null)marks=new HashSet<string>(Load("saved.json",new string[0]));
         UpdateAccountBadge();
         string path=Path.Combine(dir,"session.dat");
@@ -104,7 +112,16 @@ partial class Pilot {
         return null;
     }
 
-    async Task<bool> RefreshTokenAsync(){
+    Task<bool> refreshing;
+    SessionData refreshingOwner;
+    Task<bool> RefreshTokenAsync(){
+        if(refreshing==null || refreshing.IsCompleted || refreshingOwner!=session){
+            refreshingOwner=session;
+            refreshing=RefreshCurrentToken();
+        }
+        return refreshing;
+    }
+    async Task<bool> RefreshCurrentToken(){
         if(session==null || String.IsNullOrEmpty(session.refreshToken))return false;
         try{
             var owner=session;
@@ -130,9 +147,10 @@ partial class Pilot {
     }
 
     async Task<T> ApiAsync<T>(string method,string endpoint,object body=null,bool requiresAuth=false){
+        var requestOwner=session;
         string url=API_BASE+(endpoint.StartsWith("/")?endpoint:"/"+endpoint);
         for(int attempt=0;attempt<2;attempt++){
-            if(requiresAuth && (session==null || String.IsNullOrEmpty(session.token)))
+            if(requiresAuth && (session!=requestOwner || session==null || String.IsNullOrEmpty(session.token)))
                 throw new InvalidOperationException("Please sign in first.");
             var req=new HttpRequestMessage(new HttpMethod(method),url);
             if(session!=null && !String.IsNullOrEmpty(session.token))
@@ -201,17 +219,17 @@ partial class Pilot {
 
     void EnsureAccountOverlay(){
         if(accountOverlay!=null)return;
-        accountOverlay=new Grid{Visibility=Visibility.Collapsed,Background=new SolidColorBrush(Color.FromArgb(118,18,31,54))};
+        accountOverlay=new Grid{Visibility=Visibility.Collapsed};
         var shell=new Glass{
             Style=(Style)window.Resources[typeof(Glass)],
             MaxWidth=1020,
-            MaxHeight=720,
+            CornerRadius=new CornerRadius(26),
             Margin=new Thickness(24),
             Padding=new Thickness(24),
             VerticalAlignment=VerticalAlignment.Center,
             HorizontalAlignment=HorizontalAlignment.Center
         };
-        shell.SetResourceReference(Border.BackgroundProperty,"Solid");
+        shell.SetResourceReference(Border.BackgroundProperty,"Reading");
         var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         scroll.ScrollChanged+=delegate{Glass.Redraw(scroll);};
         accountBody=new StackPanel{MinWidth=400};
@@ -225,6 +243,7 @@ partial class Pilot {
         EnsureAccountOverlay();
         Close();
         pendingView=view;
+        page.Visibility=toolbar.Visibility=Visibility.Collapsed;
         accountOverlay.Visibility=Visibility.Visible;
         UI<Glass>("Toolbar").IsEnabled=false;
         page.IsEnabled=false;
@@ -238,6 +257,8 @@ partial class Pilot {
         CancelApproval();
         if(accountOverlay==null || accountOverlay.Visibility!=Visibility.Visible)return;
         accountOverlay.Visibility=Visibility.Collapsed;
+        page.Visibility=toolbar.Visibility=Visibility.Visible;
+        reloadDashboard=null;
         accountBody.Children.Clear();
         UI<Glass>("Toolbar").IsEnabled=true;
         page.IsEnabled=true;
@@ -245,7 +266,7 @@ partial class Pilot {
 
     TextBlock HeadingText(string text,double size=24){
         var t=new TextBlock{Text=text,FontSize=size,FontWeight=FontWeights.Bold,TextWrapping=TextWrapping.Wrap};
-        t.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
+        t.SetResourceReference(TextBlock.ForegroundProperty,"Ink");
         return t;
     }
 
@@ -291,7 +312,7 @@ partial class Pilot {
     Border NoticeBox(string title,string text){
         var stack=new StackPanel();
         var head=new TextBlock{Text=title,FontSize=13,FontWeight=FontWeights.SemiBold};
-        head.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
+        head.SetResourceReference(TextBlock.ForegroundProperty,"Ink");
         var body=new TextBlock{Text=text,FontSize=12.5,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)};
         body.SetResourceReference(TextBlock.ForegroundProperty,"Muted");
         stack.Children.Add(head);stack.Children.Add(body);
@@ -299,8 +320,8 @@ partial class Pilot {
             CornerRadius=new CornerRadius(14),
             Padding=new Thickness(12,10,12,10),
             Margin=new Thickness(0,12,0,0),
-            Background=new SolidColorBrush(Color.FromArgb(42,91,117,158)),
-            BorderBrush=new SolidColorBrush(Color.FromArgb(80,91,117,158)),
+            Background=(Brush)window.Resources["Inset"],
+            BorderBrush=(Brush)window.Resources["Line"],
             BorderThickness=new Thickness(1),
             Child=stack
         };
@@ -309,10 +330,12 @@ partial class Pilot {
 
     DockPanel ModalHeader(string title,string subtitle,UIElement rightExtra=null){
         var bar=new DockPanel{Margin=new Thickness(0,0,0,12)};
-        var close=new Button{Content="✕",Style=(Style)window.Resources["Link"],VerticalAlignment=VerticalAlignment.Top};
-        close.Click+=delegate{CloseAccount();};
-        DockPanel.SetDock(close,Dock.Right);
-        bar.Children.Add(close);
+        var home=new Button{Content="‹  Back to home",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,18)};
+        home.Click+=delegate{
+            CloseAccount();
+            if(!accountOverlay.IsVisible)Go("Home");
+        };
+        accountBody.Children.Add(home);
         if(rightExtra!=null){
             DockPanel.SetDock(rightExtra,Dock.Right);
             bar.Children.Add(rightExtra);
@@ -327,6 +350,7 @@ partial class Pilot {
     void RenderAuth(bool isSignup){
         CancelApproval();
         ((ScrollViewer)((Glass)accountOverlay.Children[0]).Child).ScrollToTop();
+        reloadDashboard=null;
         accountBody.Children.Clear();
         accountBody.MinWidth=400;
         accountBody.MaxWidth=440;
@@ -410,13 +434,16 @@ partial class Pilot {
 
     Border StatCard(string label,TextBlock valueText){
         var stack=new StackPanel();
+        var marker=new Border{Width=24,Height=3,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,4)};
+        marker.SetResourceReference(Border.BackgroundProperty,label=="Saved"?"Highlight":label=="Likes"?"Alert":label=="Downloads"?"Success":"Accent");
+        stack.Children.Add(marker);
         valueText.FontSize=24;valueText.FontWeight=FontWeights.Bold;
-        valueText.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
+        valueText.SetResourceReference(TextBlock.ForegroundProperty,"Ink");
         var lbl=new TextBlock{Text=label,FontSize=12.5,Margin=new Thickness(0,2,0,0)};
         lbl.SetResourceReference(TextBlock.ForegroundProperty,"Muted");
         stack.Children.Add(valueText);stack.Children.Add(lbl);
-        var card=new Glass{Style=(Style)window.Resources[typeof(Glass)],CornerRadius=new CornerRadius(16),Padding=new Thickness(14,10,14,10),Margin=new Thickness(4)};
-        card.SetResourceReference(Border.BackgroundProperty,"Pane");
+        var card=new Border{CornerRadius=new CornerRadius(16),Padding=new Thickness(14,10,14,10),Margin=new Thickness(4)};
+        card.SetResourceReference(Border.BackgroundProperty,"Reading");
         card.Child=stack;
         return card;
     }
@@ -434,15 +461,18 @@ partial class Pilot {
     }
 
     async Task SyncMarks(UserInfo user){
+        if(pendingMarks.Count!=0)return;
+        int revision=markRevision;
         try{
-            var result=await AccountPages("/api/users/"+Uri.EscapeDataString(user.uid)+"/saved?paginated=true&limit=50");
-            if(session==null||session.user!=user)return;
+            var result=await AccountPages("/api/users/"+Uri.EscapeDataString(user.uid)+"/saved?paginated=true&limit=50&idsOnly=true");
+            if(session==null||session.user!=user||revision!=markRevision)return;
             marks=new HashSet<string>(result.notes.Select(n=>n.id));Filter(false);
         }catch(Exception){ /* Keep the current selection when offline. */ }
     }
 
     async void RenderDashboard(){
         ((ScrollViewer)((Glass)accountOverlay.Children[0]).Child).ScrollToTop();
+        reloadDashboard=null;
         accountBody.Children.Clear();
         accountBody.MaxWidth=720;
         accountBody.MinWidth=630;
@@ -486,13 +516,37 @@ partial class Pilot {
         var savedPanel=new StackPanel();
         accountBody.Children.Add(savedPanel);
 
+        int generation=0;
+        reloadDashboard=async delegate{
+        int request=++generation, revision=markRevision;
         try{
             var path="/api/users/"+Uri.EscapeDataString(user.uid);
-            var savedRes=await AccountPages(path+"/saved?paginated=true&summary=true&limit=50");
-            if(session==null || session.user!=user)return;
-            marks=new HashSet<string>(savedRes.notes.Select(n=>n.id));Filter(false);
-            var uploads=await AccountPages(path+"/uploads?paginated=true&summary=true&limit=50");
-            if(session==null || session.user!=user)return;
+            var savedTask=AccountPages(path+"/saved?paginated=true&summary=true&limit=50");
+            var uploadsTask=AccountPages(path+"/uploads?paginated=true&summary=true&limit=50");
+            await Task.WhenAll(savedTask,uploadsTask);
+            if(session==null || session.user!=user || request!=generation || !accountBody.Children.Contains(savedPanel))return;
+            var savedRes=savedTask.Result;
+            var uploads=uploadsTask.Result;
+            if(revision==markRevision && pendingMarks.Count==0){
+                marks=new HashSet<string>(savedRes.notes.Select(n=>n.id));Filter(false);
+            }
+            var counters=uploads.notes.ToDictionary(n=>n.id);
+            var versions=new Dictionary<string,string>();
+            updateStats=delegate(Update change){
+                Note n;
+                if(!counters.TryGetValue(change.id,out n))return;
+                string key=change.id+(change.likeCount.HasValue?"/likes":"/downloads"),prior;
+                if(!versions.TryGetValue(key,out prior))prior=n._updateTime??"";
+                if(String.CompareOrdinal(change.version.TrimEnd('Z'),prior.TrimEnd('Z'))<0)return;
+                versions[key]=change.version;
+                if(change.likeCount.HasValue){
+                    stLikes.Text=Math.Max(0,int.Parse(stLikes.Text)+change.likeCount.Value-n.likeCount).ToString();
+                    n.likeCount=change.likeCount.Value;
+                }else{
+                    stDownloads.Text=Math.Max(0,int.Parse(stDownloads.Text)+change.downloadCount.Value-n.downloadCount).ToString();
+                    n.downloadCount=change.downloadCount.Value;
+                }
+            };
             if(uploads.stats!=null){
                 stUploads.Text=uploads.stats.total.ToString();
                 stLikes.Text=uploads.stats.likes.ToString();
@@ -510,8 +564,8 @@ partial class Pilot {
             }else{
                 foreach(var n in uploads.notes){
                     var note=n;
-                    var row=new Glass{Style=(Style)window.Resources[typeof(Glass)],CornerRadius=new CornerRadius(14),Padding=new Thickness(12,10,12,10),Margin=new Thickness(0,0,0,8)};
-                    row.SetResourceReference(Border.BackgroundProperty,"Pane");
+                    var row=new Border{CornerRadius=new CornerRadius(14),Padding=new Thickness(12,10,12,10),Margin=new Thickness(0,0,0,8)};
+                    row.SetResourceReference(Border.BackgroundProperty,"Reading");
                     var dock=new DockPanel();
                     var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
                     var openBtn=new Button{Content="Open",Style=(Style)window.Resources["Link"],Margin=new Thickness(4,0,0,0)};
@@ -519,6 +573,7 @@ partial class Pilot {
                     var editBtn=new Button{Content="Edit",Style=(Style)window.Resources["Link"],Margin=new Thickness(4,0,0,0)};
                     editBtn.Click+=delegate{RenderEditNote(note);};
                     var delBtn=new Button{Content="Delete",Style=(Style)window.Resources["Link"],Margin=new Thickness(4,0,0,0)};
+                    delBtn.SetResourceReference(Button.ForegroundProperty,"Alert");
                     delBtn.Click+=async delegate{
                         if(!await ConfirmDelete(note))return;
                         try{
@@ -543,8 +598,8 @@ partial class Pilot {
             }else{
                 foreach(var n in savedRes.notes){
                     var note=n;
-                    var row=new Glass{Style=(Style)window.Resources[typeof(Glass)],CornerRadius=new CornerRadius(14),Padding=new Thickness(12,10,12,10),Margin=new Thickness(0,0,0,8)};
-                    row.SetResourceReference(Border.BackgroundProperty,"Pane");
+                    var row=new Border{CornerRadius=new CornerRadius(14),Padding=new Thickness(12,10,12,10),Margin=new Thickness(0,0,0,8)};
+                    row.SetResourceReference(Border.BackgroundProperty,"Reading");
                     var dock=new DockPanel();
                     var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
                     var openBtn=new Button{Content="Open",Style=(Style)window.Resources["Link"],Margin=new Thickness(4,0,0,0)};
@@ -552,10 +607,10 @@ partial class Pilot {
                     var unsaveBtn=new Button{Content="Unsave",Style=(Style)window.Resources["Link"],Margin=new Thickness(4,0,0,0)};
                     unsaveBtn.Click+=async delegate{
                         try{
-                            status.Text="Updating saved notes…";
-                            await ApiAsync<Dictionary<string,object>>("POST","/api/notes/"+Uri.EscapeDataString(note.id)+"/save",new{},true);
-                            RenderDashboard();
-                        }catch(Exception ex){status.Text=ex.Message;}
+                            row.Visibility=Visibility.Collapsed;
+                            await SetBookmark(note.id,false);
+                            if(session!=null && session.user==user && reloadDashboard!=null)await reloadDashboard();
+                        }catch(Exception ex){row.Visibility=Visibility.Visible;status.Text=ex.Message;}
                     };
                     actions.Children.Add(openBtn);actions.Children.Add(unsaveBtn);
                     DockPanel.SetDock(actions,Dock.Right);
@@ -568,6 +623,8 @@ partial class Pilot {
         }catch(Exception e){
             status.Text=e.Message;
         }
+        };
+        await reloadDashboard();
     }
 
     WrapPanel BranchCheckboxes(IEnumerable<string> selected){
@@ -591,7 +648,7 @@ partial class Pilot {
     Action cancelDelete;
     Task<bool> ConfirmDelete(Note note){
         var result=new TaskCompletionSource<bool>();
-        var shade=new Grid{Background=new SolidColorBrush(Color.FromArgb(120,18,31,54))};
+        var shade=new Grid{Background=new SolidColorBrush(Color.FromArgb(120,0,0,0))};
         var body=new StackPanel();
         var panel=new Glass{
             Style=(Style)window.Resources[typeof(Glass)],MaxWidth=440,CornerRadius=new CornerRadius(24),
@@ -607,6 +664,7 @@ partial class Pilot {
         var row=new UniformGrid{Columns=2,Margin=new Thickness(0,20,0,0)};
         var cancel=new Button{Content="Cancel",Margin=new Thickness(0,0,6,0)};
         var delete=new Button{Content="Delete",Style=(Style)window.Resources["Primary"]};
+        delete.SetResourceReference(Button.BackgroundProperty,"Alert");
         row.Children.Add(cancel);row.Children.Add(delete);body.Children.Add(row);
         shade.Children.Add(panel);
         var previous=Keyboard.FocusedElement;
@@ -629,6 +687,7 @@ partial class Pilot {
 
     void RenderEditNote(Note existing){
         ((ScrollViewer)((Glass)accountOverlay.Children[0]).Child).ScrollToTop();
+        reloadDashboard=null;
         accountBody.Children.Clear();
         accountBody.MinWidth=400;
         accountBody.MaxWidth=580;
@@ -737,16 +796,17 @@ partial class Pilot {
         };
     }
 
-    Glass UploadPanel(StackPanel content){
-        var panel=new Glass{Style=(Style)window.Resources[typeof(Glass)],Child=content,
+    Border UploadPanel(StackPanel content){
+        var panel=new Border{Child=content,
             Padding=new Thickness(16),CornerRadius=new CornerRadius(20),VerticalAlignment=VerticalAlignment.Top};
-        panel.SetResourceReference(Border.BackgroundProperty,"Pane");
+        panel.SetResourceReference(Border.BackgroundProperty,"Reading");
         return panel;
     }
 
     void RenderUpload(){
         var shell=(Glass)accountOverlay.Children[0];
         ((ScrollViewer)shell.Child).ScrollToTop();
+        reloadDashboard=null;
         accountBody.Children.Clear();
         accountBody.MinWidth=680;
         accountBody.MaxWidth=940;
@@ -805,7 +865,7 @@ partial class Pilot {
         }
         details.Children.Add(fields);
         details.Children.Add(FieldLabel("Branches *"));
-        var branchesBox=BranchCheckboxes(new[]{"IT"});
+        var branchesBox=BranchCheckboxes(new[]{branch=="All branches"?"IT":branch});
         details.Children.Add(branchesBox);
         var descriptionBox=new TextBox{AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinHeight=60};
         var tagsBox=new TextBox();

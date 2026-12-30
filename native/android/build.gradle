@@ -9,8 +9,8 @@ android {
         applicationId = 'io.github.hannsraaz.notepilot'
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = '1.5.0'
+        versionCode = 11
+        versionName = '1.9.0'
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -19,6 +19,7 @@ android {
 }
 
 dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'androidx.credentials:credentials:1.6.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
     implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'

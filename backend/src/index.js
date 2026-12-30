@@ -9,6 +9,8 @@ import { PdfStore, MAX_PDF_BYTES, isPdfHeader, sanitizeFileName } from "./pdf-st
 import { checkRateLimit } from "./ratelimit.js";
 
 import { pair, GooglePair } from "./pairing.js";
+import { connect, publish } from "./live.js";
+export { LiveNotes } from "./live.js";
 export { PdfStore, GooglePair };
 import {
   addComment,
@@ -28,8 +30,7 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
-  toggleLikeNote,
-  toggleSaveNote,
+  setEngagement,
   updateNote,
   verifyUserToken
 } from "./firebase.js";
@@ -96,7 +97,8 @@ export default {
         },
         200,
         request,
-        env
+        env,
+        { "Cache-Control": "private, max-age=300, stale-while-revalidate=900" }
       );
     }
 
@@ -131,6 +133,7 @@ export default {
 
 
       // ----------------------------------------------------
+      if (method === "GET" && path === "/api/live") return connect(request, env);
       // Auth Routes
       // ----------------------------------------------------
       const pairing = path.match(/^\/api\/auth\/windows\/(start|challenge|approve|poll|cancel)$/);
@@ -232,6 +235,7 @@ export default {
         }
 
         const options = paginationOptions(url.searchParams);
+        options.idsOnly = url.searchParams.get("idsOnly") === "true";
         const savedNotes = options.paginated
           ? await getSavedNotesPage(userId, env, token, options)
           : await getUserSavedNotes(userId, env, token);
@@ -318,6 +322,7 @@ export default {
         if (!note) return jsonResponse(uploadMeta, 201, request, env);
         try {
           const created = await createNote(note, uploadMeta, user, env, token);
+          publish(env, ctx, { type: "create", id: created.id, uploaderId: user.uid });
           return jsonResponse(created, 201, request, env);
         } catch (error) {
           const removed = await stub.fetch("https://pdf-store.internal/file", {
@@ -393,6 +398,7 @@ export default {
         }
 
         const created = await createNote(body.note, body.uploadMeta, user, env, token);
+        publish(env, ctx, { type:"create", id:created.id, uploaderId:user.uid });
         return jsonResponse({ id: created.id, ...created }, 201, request, env);
       }
 
@@ -418,6 +424,7 @@ export default {
 
           const body = await parseBody(request);
           await updateNote(noteId, body, user.uid, env, token);
+          publish(env, ctx, { type: "edit", id: noteId });
           return jsonResponse({ success: true }, 200, request, env);
         }
 
@@ -432,6 +439,7 @@ export default {
           if (!deleted) {
             return jsonResponse({ error: "Firestore did not confirm note deletion." }, 502, request, env);
           }
+          publish(env, ctx, { type: "delete", id: noteId });
           if (deleted?.storageProvider === "cloudflare-do" && deleted.storagePath && env.PDF_STORE) {
             try {
               const stub = env.PDF_STORE.get(env.PDF_STORE.idFromName(deleted.storagePath));
@@ -451,40 +459,35 @@ export default {
         const noteId = engagementMatch[1];
         const token = extractBearerToken(request);
         const user = token ? await verifyUserToken(token, env) : null;
+        if (token && !user) return jsonResponse({ error: "Session expired." }, 401, request, env);
         const engagement = await getUserEngagement(noteId, user?.uid, env, token);
         return jsonResponse(engagement, 200, request, env);
       }
 
-      const likeMatch = path.match(/^\/api\/notes\/([^/]+)\/like$/);
-      if (likeMatch && method === "POST") {
-        const noteId = likeMatch[1];
+      const reaction = path.match(/^\/api\/notes\/([^/]+)\/(like|save)$/);
+      if (reaction && method === "POST") {
+        const [, id, action] = reaction;
         const token = extractBearerToken(request);
         const user = await verifyUserToken(token, env);
-        if (!user) {
-          return jsonResponse({ error: "Sign in before liking notes." }, 401, request, env);
-        }
-
-        const liked = await toggleLikeNote(noteId, user.uid, env, token);
-        return jsonResponse({ liked }, 200, request, env);
-      }
-
-      const saveMatch = path.match(/^\/api\/notes\/([^/]+)\/save$/);
-      if (saveMatch && method === "POST") {
-        const noteId = saveMatch[1];
-        const token = extractBearerToken(request);
-        const user = await verifyUserToken(token, env);
-        if (!user) {
-          return jsonResponse({ error: "Sign in before saving notes." }, 401, request, env);
-        }
-
-        const saved = await toggleSaveNote(noteId, user.uid, env, token);
-        return jsonResponse({ saved }, 200, request, env);
+        if (!user) return jsonResponse({ error: "Sign in to continue." }, 401, request, env);
+        const key = action === "save" ? "saved" : "liked";
+        const raw = await request.text();
+        let body;
+        try { body = JSON.parse(raw || "{}"); } catch { body = null; }
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            (Object.keys(body).length && typeof body[key] !== "boolean"))
+          return jsonResponse({error:"Invalid interaction state."}, 400, request, env);
+        const result = await setEngagement(id, user.uid, env, token, key, body[key]);
+        if (result.changed) publish(env, ctx, { id, uid: user.uid, ...result });
+        // Legacy Windows clients deserialize a dictionary of booleans.
+        return jsonResponse(key in body ? result : { [key]:result[key] }, 200, request, env);
       }
 
       const downloadMatch = path.match(/^\/api\/notes\/([^/]+)\/download$/);
       if (downloadMatch && method === "POST") {
         const noteId = downloadMatch[1];
-        await recordDownload(noteId, env, extractBearerToken(request));
+        const change = await recordDownload(noteId, env, extractBearerToken(request));
+        publish(env, ctx, { id: noteId, ...change });
         return jsonResponse({ success: true }, 200, request, env);
       }
 
@@ -509,7 +512,9 @@ export default {
           }
 
           const body = await parseBody(request);
-          const comment = await addComment(noteId, body.text, user, env, token);
+          const comment = await addComment(noteId, body.text, user, env, token, body.requestId);
+          if (comment.changed) publish(env, ctx, { id: noteId, comment: { id:comment.id, text:comment.text, userId:comment.userId, userName:comment.userName, createdAt:comment.createdAt },
+            commentCount: comment.commentCount, version: comment.version });
           return jsonResponse(comment, 201, request, env);
         }
       }
@@ -523,7 +528,8 @@ export default {
           return jsonResponse({ error: "Unauthorized." }, 401, request, env);
         }
 
-        await deleteComment(noteId, commentId, user.uid, env, false, token);
+        const change = await deleteComment(noteId, commentId, user.uid, env, false, token);
+        if (change.changed) publish(env, ctx, { id: noteId, removed: commentId, ...change });
         return jsonResponse({ success: true }, 200, request, env);
       }
 

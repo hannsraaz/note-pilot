@@ -22,8 +22,10 @@ try{
     Copy-Item "$PSScriptRoot\AndroidManifest.xml" src\main
     Copy-Item "$PSScriptRoot\..\..\assets\app-192.png" "$res\icon.png"
     Copy-Item "$PSScriptRoot\..\..\assets\google-g.png" "$res\google_g.png"
-    Copy-Item "$PSScriptRoot\..\..\assets\study-background.png" "$res\study.png"
-    Copy-Item "$PSScriptRoot\..\..\assets\study-background-dark.png" "$res\night.png"
+    Copy-Item "$PSScriptRoot\..\..\assets\study-background-white.png" "$res\study.png"
+    Copy-Item "$PSScriptRoot\..\..\assets\study-background-black.png" "$res\night.png"
+    New-Item -ItemType Directory src\main\assets | Out-Null
+    Copy-Item "$PSScriptRoot\..\..\assets\fonts" src\main\assets -Recurse
     Invoke-BuildStep $Gradle --max-workers=3 --console=plain "-Pandroid.useAndroidX=true" assembleRelease
     $apk=Get-ChildItem "build\outputs\apk\release\*-unsigned.apk"
     if($apk.Count -ne 1){throw "Expected one unsigned release APK"}

@@ -1,42 +1,44 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:g="clr-namespace:NotePilot;assembly=NotePilot"
- Title="NotePilot" Width="1280" Height="860" MinWidth="830" MinHeight="540" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="15" Foreground="{DynamicResource Ink}" Background="#F8F9FC">
+ Title="NotePilot" Width="1280" Height="860" MinWidth="830" MinHeight="540" WindowStartupLocation="CenterScreen" UseLayoutRounding="True" FontSize="15" Foreground="{DynamicResource Ink}" Background="{DynamicResource Canvas}">
  <Window.Resources>
-  <SolidColorBrush x:Key="Ink" Color="#1E293B"/>
-  <SolidColorBrush x:Key="Accent" Color="#5B759E"/>
-  <SolidColorBrush x:Key="Muted" Color="#435572"/>
-  <SolidColorBrush x:Key="Pane" Color="#45F9FCFF"/>
-  <SolidColorBrush x:Key="Inset" Color="#5DEBF4FF"/>
+  <SolidColorBrush x:Key="Ink" Color="#000000"/>
+  <SolidColorBrush x:Key="Accent" Color="#0088FF"/>
+  <SolidColorBrush x:Key="Muted" Color="#3C3C43"/>
+  <SolidColorBrush x:Key="Pane" Color="#55FFFFFF"/>
+  <SolidColorBrush x:Key="Inset" Color="#68F2F2F7"/>
   <Style TargetType="g:Glass">
    <Setter Property="Background" Value="{DynamicResource Pane}"/><Setter Property="CornerRadius" Value="22"/>
   </Style>
   <Style TargetType="Button">
+   <Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Inset}"/>
-   <Setter Property="Padding" Value="16,10"/><Setter Property="MinHeight" Value="44"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Padding" Value="14,10"/><Setter Property="MinHeight" Value="44"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
     <g:Glass Style="{StaticResource {x:Type g:Glass}}" Background="{TemplateBinding Background}" CornerRadius="22" Padding="{TemplateBinding Padding}">
      <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
     </g:Glass>
     <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".83"/></Trigger>
-     <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".64"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".91"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".76"/></Trigger>
      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="HorizontalContentAlignment" Value="Center"/>
    <Setter Property="Padding" Value="12,6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
     <Border Background="Transparent" CornerRadius="18" Padding="{TemplateBinding Padding}" Name="Hover">
-     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
     </Border>
-    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Background" Value="#335B759E"/></Trigger>
+    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Background" Value="{DynamicResource Inset}"/></Trigger>
     <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".6"/></Trigger></ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="Background" Value="#DD405E89"/><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Background" Value="{DynamicResource PrimaryGlass}"/><Setter Property="Foreground" Value="Black"/><Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style x:Key="Section" TargetType="TextBlock">
-   <Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+   <Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
    <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
   <Style TargetType="CheckBox">
@@ -45,14 +47,14 @@
     <StackPanel Orientation="Horizontal" Background="Transparent">
      <Border Name="Tick" Width="20" Height="20" BorderThickness="1" CornerRadius="7"
              Background="{DynamicResource Inset}" BorderBrush="{DynamicResource Accent}" Margin="0,2,7,2">
-      <Path Name="Check" Visibility="Hidden" Stroke="White" StrokeThickness="2" StrokeLineJoin="Round"
+      <Path Name="Check" Visibility="Hidden" Stroke="Black" StrokeThickness="2" StrokeLineJoin="Round"
             HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,5 L4,9 L11,0"/>
      </Border>
      <ContentPresenter VerticalAlignment="Center"/>
     </StackPanel>
     <ControlTemplate.Triggers>
      <Trigger Property="IsChecked" Value="True">
-      <Setter TargetName="Tick" Property="Background" Value="#405E89"/>
+      <Setter TargetName="Tick" Property="Background" Value="{DynamicResource Accent}"/>
       <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
      </Trigger>
      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tick" Property="BorderThickness" Value="2"/></Trigger>
@@ -67,7 +69,7 @@
     </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Option" Property="Background" Value="{DynamicResource Inset}"/></Trigger>
-     <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="#655B759E"/></Trigger>
+     <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="{DynamicResource Inset}"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -78,7 +80,7 @@
      <g:Glass Style="{StaticResource {x:Type g:Glass}}" Background="{DynamicResource Inset}" Padding="14,0"><TextBlock Text="{TemplateBinding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></g:Glass>
      <ToggleButton Focusable="False" Opacity="0" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
      <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True">
-      <Border Background="{DynamicResource Solid}" BorderBrush="#70A8C5E6" BorderThickness="1" Padding="7" CornerRadius="19"
+      <Border Background="{DynamicResource Solid}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="7" CornerRadius="19"
               MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
        <ScrollViewer MaxHeight="310" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
       </Border>
@@ -88,21 +90,30 @@
   </Style>
  </Window.Resources>
  <Grid Name="Stage">
-  <ScrollViewer Name="Page" VerticalScrollBarVisibility="Auto">
-   <StackPanel Margin="46,136,44,48" MaxWidth="1200">
-    <TextBlock FontSize="52" LineHeight="56" LineStackingStrategy="BlockLineHeight" FontWeight="Bold" Foreground="{DynamicResource Accent}" Text="NotePilot&#10;PDF library"/>
+  <ScrollViewer Name="Page" PanningMode="VerticalOnly" VerticalScrollBarVisibility="Auto">
+   <StackPanel Margin="46,108,44,48" MaxWidth="1200">
+    <Button Name="BackHome" Content="‹  Back to home" HorizontalAlignment="Left" Visibility="Collapsed"/>
+    <StackPanel Name="HomePage" Margin="0,28,0,0">
+    <TextBlock FontSize="52" LineHeight="62" LineStackingStrategy="BlockLineHeight" FontWeight="Bold" Foreground="{DynamicResource Ink}" Text="NotePilot&#10;PDF library"/>
     <TextBlock Foreground="{DynamicResource Muted}" FontSize="17" LineHeight="26" Margin="0,16,0,24" Text="Find college notes by subject across eight semesters,&#10;or share your own PDF."/>
     <StackPanel Orientation="Horizontal">
-     <Button Name="Upload" Content="Upload notes" Height="48" Width="128" Background="#35D88568" ToolTip="Upload on the NotePilot website"/>
+     <Button Name="Upload" Content="Upload notes" Height="48" Width="128" ToolTip="Upload notes"/>
      <Button Name="Browse" Content="Browse notes" Margin="12,0" Width="130" Style="{StaticResource Primary}"/>
     </StackPanel>
-    <DockPanel Name="SemesterTitle" Margin="0,56,0,28">
-     <Button Name="All" Style="{StaticResource Link}" Content="All semesters ›" DockPanel.Dock="Right"/>
-     <TextBlock Style="{StaticResource Section}" Text="Browse by semester"/>
+    <Button Name="SemesterShortcut" Content="Browse by semester ›" HorizontalAlignment="Left" Margin="0,12,0,0" Style="{StaticResource Link}"/>
+    <DockPanel Margin="0,24,0,18">
+     <Button Name="HomeRefresh" Style="{StaticResource Link}" Content="Refresh" DockPanel.Dock="Right"/>
+     <TextBlock Style="{StaticResource Section}" VerticalAlignment="Center" Text="Recent uploads"/>
     </DockPanel>
-    <UniformGrid Name="Tiles" Columns="8" Margin="-6,0"/>
-    <TextBlock Style="{StaticResource Section}" Margin="0,34,0,22" Text="Recent uploads"/>
-    <g:Glass Style="{StaticResource {x:Type g:Glass}}" Padding="12,6"><StackPanel Name="Recent"/></g:Glass>
+    <Border Background="{DynamicResource Reading}" CornerRadius="22" Padding="12,6"><StackPanel Name="Recent"/></Border>
+    </StackPanel>
+    <StackPanel Name="SemestersPage" Visibility="Collapsed">
+     <TextBlock Text="Semesters" FontSize="38" FontWeight="Bold" Margin="0,24,0,8"/>
+     <TextBlock Text="Select a semester to browse its subjects and notes." Foreground="{DynamicResource Muted}" Margin="0,0,0,24"/>
+     <UniformGrid Name="Tiles" Columns="4" Margin="-6,0"/>
+     <Button Name="All" Style="{StaticResource Link}" HorizontalAlignment="Left" Content="Browse all notes ›"/>
+    </StackPanel>
+    <StackPanel Name="LibraryPage" Visibility="Collapsed">
     <TextBlock Style="{StaticResource Section}" Margin="0,36,0,22" Name="Library" Text="Note library"/>
     <g:Glass Style="{StaticResource {x:Type g:Glass}}" Padding="10">
      <Grid>
@@ -127,14 +138,14 @@
     <Canvas Name="Notes" Margin="-7,0">
      <Canvas.Resources>
      <DataTemplate x:Key="NoteCard">
-      <g:Glass Style="{StaticResource {x:Type g:Glass}}" Margin="7" Padding="18">
+      <Border Background="{DynamicResource Reading}" CornerRadius="22" Margin="7" Padding="18">
        <StackPanel>
         <Grid>
-         <Border Background="#597BA88F" CornerRadius="6" HorizontalAlignment="Left" Padding="9,5"><TextBlock Text="{Binding category}" FontSize="13"/></Border>
-         <Border Background="#91A8C5E6" CornerRadius="6" HorizontalAlignment="Right" Padding="9,5"><TextBlock Text="{Binding semester}" FontSize="13"/></Border>
+         <Border Background="{DynamicResource Inset}" CornerRadius="6" HorizontalAlignment="Left" Padding="9,5"><TextBlock Foreground="{DynamicResource Topic}" Text="{Binding category}" FontSize="13"/></Border>
+         <Border Background="{DynamicResource Inset}" CornerRadius="6" HorizontalAlignment="Right" Padding="9,5"><TextBlock Text="{Binding semester}" FontSize="13"/></Border>
         </Grid>
         <TextBlock FontSize="18" FontWeight="SemiBold" Margin="0,16,0,5" Text="{Binding title}" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Text="{Binding description}" Foreground="{DynamicResource Muted}" Height="40" TextTrimming="CharacterEllipsis" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding description}" Foreground="{DynamicResource Muted}" Height="48" TextTrimming="CharacterEllipsis" TextWrapping="Wrap"/>
         <TextBlock Text="{Binding subject}" TextTrimming="CharacterEllipsis" FontSize="14"/>
         <TextBlock Text="{Binding uploaderName}" Margin="0,16" FontWeight="SemiBold"/>
         <StackPanel Orientation="Horizontal">
@@ -142,16 +153,17 @@
          <Button Content="Open PDF" Style="{StaticResource Link}" Command="{Binding Tag,RelativeSource={RelativeSource AncestorType=ScrollViewer}}" CommandParameter="{Binding}"/>
         </StackPanel>
        </StackPanel>
-      </g:Glass>
+      </Border>
      </DataTemplate>
      </Canvas.Resources>
     </Canvas>
+    </StackPanel>
    </StackPanel>
   </ScrollViewer>
   <g:Glass Style="{StaticResource {x:Type g:Glass}}" Name="Toolbar" VerticalAlignment="Top" CornerRadius="26" Margin="28,12" Padding="12,10" MaxWidth="1220">
-   <g:Glass.Effect><DropShadowEffect Color="#20395D" BlurRadius="18" ShadowDepth="4" Direction="270" Opacity=".14"/></g:Glass.Effect>
+   <g:Glass.Effect><DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="4" Direction="270" Opacity=".14"/></g:Glass.Effect>
    <DockPanel LastChildFill="False">
-    <Button Name="Home" Style="{StaticResource Link}" Foreground="{DynamicResource Accent}">
+    <Button Name="Home" Style="{StaticResource Link}" Foreground="{DynamicResource Ink}">
      <StackPanel Orientation="Horizontal">
       <Path Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeLineJoin="Round" Data="M1,6 L12,1 23,6 12,11 Z M1,11 L12,16 23,11 M1,16 L12,21 23,16"/>
       <TextBlock FontSize="17" FontWeight="Bold" Margin="8,0,12,0" Text="NotePilot"/>
@@ -160,15 +172,26 @@
     <Button Name="Semesters" Style="{StaticResource Link}" Content="Semesters"/>
     <Button Name="BrowseNav" Style="{StaticResource Link}" Content="Library"/>
     <Button Name="UploadNav" Style="{StaticResource Link}" Content="Upload"/>
-    <Button Name="Account" DockPanel.Dock="Right" ToolTip="Account on the website" AutomationProperties.Name="Account" Width="44" Padding="0">
+    <Button Name="Account" DockPanel.Dock="Right" ToolTip="Account" AutomationProperties.Name="Account" Width="44" Padding="0">
      <Path Stroke="{DynamicResource Ink}" StrokeThickness="1.6" Data="M4,5 A3,3 0 1 0 10,5 A3,3 0 1 0 4,5 M1,16 Q1,11 7,11 Q13,11 13,16"/>
     </Button>
     <Button Name="Theme" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="☼" FontSize="21" Width="48" AutomationProperties.Name="Switch theme"/>
     <Button Name="Find" DockPanel.Dock="Right" Content="⌕  Search notes...    Ctrl K" FontSize="13" Margin="6,0"/>
-    <ComboBox Name="Branch" DockPanel.Dock="Right" Width="126" FontSize="13" AutomationProperties.Name="Branch"/>
+    <Button Name="Branch" DockPanel.Dock="Right" MinWidth="126" FontSize="13" AutomationProperties.Name="Change branch" ToolTip="Change branch"/>
    </DockPanel>
   </g:Glass>
-  <Grid Name="Overlay" Visibility="Collapsed" Background="#66121F36">
+  <Grid Name="BranchPicker" Visibility="Collapsed" Background="#77000000" KeyboardNavigation.TabNavigation="Cycle">
+   <g:Glass Style="{StaticResource {x:Type g:Glass}}" Width="466" VerticalAlignment="Center" Padding="22" Background="{DynamicResource Reading}">
+    <StackPanel>
+     <DockPanel Margin="0,0,0,10">
+      <Button Name="DismissBranch" Content="✕" DockPanel.Dock="Right" Style="{StaticResource Link}" AutomationProperties.Name="Close branch picker"/>
+      <TextBlock Text="Choose a branch" FontSize="23" FontWeight="Bold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <StackPanel Name="BranchOptions"/>
+    </StackPanel>
+   </g:Glass>
+  </Grid>
+  <Grid Name="Overlay" Visibility="Collapsed" Background="#66000000">
    <g:Glass Style="{StaticResource {x:Type g:Glass}}" Width="460" MaxHeight="480" VerticalAlignment="Center" Padding="24" Background="{DynamicResource Solid}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
      <StackPanel>

@@ -1,0 +1,19 @@
+NotePilot for Windows | Privacy and installation
+
+Setup installs NotePilot for your Windows account, adds Start menu and desktop shortcuts, and registers an uninstaller. Setup does not create an account.
+
+At startup, NotePilot can request the public catalog from its Cloudflare service and synchronize bookmarks for your signed-in account. To stop these automatic requests, clear the startup checkbox in Setup. Run Setup again to change this choice. Refresh and other online actions still work when you request them.
+
+Network requests disclose your IP address and request details to the services involved. Account actions send credentials or approval codes through the NotePilot API. Firebase Authentication handles accounts. Firestore stores account, bookmark and note records. Signing in with Google requires approval on your Android device.
+
+Opening or saving a PDF requests it from its host, including Cloudflare or Google Drive. Uploads and shared Drive links, note details and uploader names are public. Do not submit confidential files. Remove your uploads from the dashboard. Manage linked Drive files and permissions separately in Google Drive.
+
+The local library can include downloaded PDFs, catalog data, settings, bookmarks and a Windows-protected session. Signing out clears the local sign-in session. Uninstalling removes program files and shortcuts. Local library data may remain under %LOCALAPPDATA%\NotePilot\Library. Remove that folder only if you no longer need the local copies. Uninstalling does not delete server records.
+
+For privacy questions or deletion requests, contact the maintainer through https://github.com/hannsraaz. Do not post credentials or personal details in public issues.
+
+Service policies
+https://www.cloudflare.com/privacypolicy/
+https://firebase.google.com/support/privacy
+https://policies.google.com/privacy
+https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement

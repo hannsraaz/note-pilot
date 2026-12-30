@@ -34,8 +34,13 @@ partial class Pilot {
         category.SelectionChanged+=delegate{Filter(false);};
         window.Tag=new NoteAction(Show);
         page.Tag=new NoteAction(async n=>{Show(n);await Open(false);});
-        Btn("Home").Click+=delegate{page.ScrollToTop();};
-        Btn("Semesters").Click+=delegate{Go("SemesterTitle");};
+        foreach(string name in new[]{"Home","BackHome"})Btn(name).Click+=delegate{Go("Home");};
+        foreach(string name in new[]{"Semesters","SemesterShortcut"})Btn(name).Click+=delegate{Go("Semesters");};
+        Btn("Branch").Content=branch+"  ⌄";
+        Btn("Branch").Click+=delegate{OpenBranches();};
+        Btn("DismissBranch").Click+=delegate{CloseBranches();};
+        var picker=UI<Grid>("BranchPicker");
+        picker.MouseLeftButtonDown+=(sender,e)=>{if(e.OriginalSource==picker)CloseBranches();};
         foreach(string name in new[]{"Browse","BrowseNav","Submit"})Btn(name).Click+=delegate{Go("Library");};
         Btn("All").Click+=delegate{Choose(0);};
         LoadSession();
@@ -45,6 +50,11 @@ partial class Pilot {
         Btn("Find").Click+=delegate{Go("Library");search.Focus();};
         Btn("Close").Click+=delegate{Close();};
         window.PreviewKeyDown+=(sender,e)=>{
+            if(picker.IsVisible){
+                if(e.Key==Key.Escape){CloseBranches();e.Handled=true;}
+                if(e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control)e.Handled=true;
+                return;
+            }
             if(cancelDelete!=null){
                 if(e.Key==Key.Escape){cancelDelete();e.Handled=true;}
                 if(e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control)e.Handled=true;
@@ -61,7 +71,15 @@ partial class Pilot {
             else repaint.Start();
         };
         list.SizeChanged+=delegate{UpdateCards();};
-        page.ScrollChanged+=delegate{UpdateCards();Glass.Redraw(page);};
+        toolbar=UI<Glass>("Toolbar");
+        toolbar.RenderTransform=slide;
+        toolbar.GotKeyboardFocus+=delegate{SetBarHidden(false);};
+        page.ScrollChanged+=(sender,e)=>{
+            if(e.OriginalSource!=page)return;
+            if(e.VerticalChange!=0)TrackBar(page.VerticalOffset);
+            UpdateCards();
+            Glass.Redraw(page);
+        };
         var toggle=Btn("Theme");
         Point? pressed=null;
         toggle.PreviewMouseLeftButtonDown+=(sender,e)=>pressed=e.GetPosition(stage);
@@ -74,7 +92,7 @@ partial class Pilot {
         Theme(Load("dark.json",false));Home();
     }
     Image inkOverlay;
-    // Reuse the site's 200-unit silhouette, droplets and easing curve.
+    // Reuse the site's 200-unit silhouette and droplets.
     static Geometry InkShape(){
         var ink=new GeometryGroup{FillRule=FillRule.Nonzero};
         ink.Children.Add(Geometry.Parse("M99 14C115 16 117 3 122 6S119 18 130 19Q149 26 165 10C169 9 170 13 166 17Q145 37 164 42C175 47 190 36 186 46S171 53 176 63C184 76 186 75 196 73Q201 74 194 79C180 85 182 91 187 99S178 111 184 121Q187 127 197 131C199 137 180 125 176 136C171 150 190 163 186 167S169 150 158 163Q149 175 158 188C158 192 152 190 149 184Q140 171 127 182C120 189 118 180 111 186S108 200 103 199S104 181 90 185C79 193 77 177 65 182Q56 185 51 195C45 197 54 183 51 176C42 163 30 178 27 174S46 160 31 151Q23 149 11 157C5 156 12 151 17 148Q31 139 16 128C7 122 22 116 11 109S-1 104 2 101Q21 100 14 85C10 74 23 74 19 62Q16 57 3 50C1 44 14 52 21 53Q35 52 28 35C28 26 40 45 50 29Q55 22 45 10C43 3 50 6 54 13Q64 29 74 17C79 10 86 22 91 8Q95 -3 96 7Z"));
@@ -90,9 +108,11 @@ partial class Pilot {
         if(inkOverlay!=null)return;
         double w=stage.ActualWidth,h=stage.ActualHeight;
         RenderTargetBitmap snapshot=null;
-        if(SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast && w>0 && h>0 && w*h<10000000){
+        if(SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast && w>0 && h>0){
             try{
-                snapshot=new RenderTargetBitmap((int)Math.Ceiling(w),(int)Math.Ceiling(h),96,96,PixelFormats.Pbgra32);
+                double sample=Math.Min(1,Math.Sqrt(10000000/(w*h)));
+                snapshot=new RenderTargetBitmap((int)Math.Ceiling(w*sample),(int)Math.Ceiling(h*sample),
+                    96*sample,96*sample,PixelFormats.Pbgra32);
                 snapshot.Render(stage);
                 snapshot.Freeze();
             }catch(OutOfMemoryException){snapshot=null;}
@@ -116,8 +136,10 @@ partial class Pilot {
         Panel.SetZIndex(inkOverlay,100);
         stage.Children.Add(inkOverlay);
         var grow=new DoubleAnimationUsingKeyFrames();
-        grow.KeyFrames.Add(new SplineDoubleKeyFrame(3.5*Math.Max(w,h)/200,
-            KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(950)),new KeySpline(.32,.65,.38,1)));
+        // Grow the solid 82-unit core just far enough to clear the last corner.
+        double dx=Math.Max(origin.X,w-origin.X),dy=Math.Max(origin.Y,h-origin.Y);
+        grow.KeyFrames.Add(new SplineDoubleKeyFrame((Math.Sqrt(dx*dx+dy*dy)+1)/82,
+            KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1100)),new KeySpline(.36,.08,.32,1)));
         scale.BeginAnimation(ScaleTransform.ScaleXProperty,grow);
         grow.Completed+=delegate{
             stage.Children.Remove(inkOverlay);
@@ -126,12 +148,49 @@ partial class Pilot {
         scale.BeginAnimation(ScaleTransform.ScaleYProperty,grow);
     }
 
+    Glass toolbar;
+    readonly TranslateTransform slide=new TranslateTransform();
+    bool barHidden;
+    double scrollPivot;
+
+    void TrackBar(double offset){
+        if(offset<=0 || (toolbar.IsKeyboardFocusWithin && InputManager.Current.MostRecentInputDevice is KeyboardDevice)){
+            SetBarHidden(false);
+            return;
+        }
+        scrollPivot=barHidden?Math.Max(scrollPivot,offset):Math.Min(scrollPivot,offset);
+        if(Math.Abs(offset-scrollPivot)>=12)SetBarHidden(!barHidden);
+    }
+    void SetBarHidden(bool hide){
+        scrollPivot=page.VerticalOffset;
+        if(barHidden==hide)return;
+        barHidden=hide;
+        toolbar.IsHitTestVisible=!hide;
+        bool animate=SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
+        double y=hide?-(toolbar.ActualHeight+toolbar.Margin.Top+6):0;
+        AnimateBar(slide,TranslateTransform.YProperty,y,animate);
+        AnimateBar(toolbar,UIElement.OpacityProperty,hide?0:1,animate);
+    }
+    static void AnimateBar(IAnimatable target,DependencyProperty property,double value,bool animate){
+        var element=(DependencyObject)target;
+        double current=(double)element.GetValue(property);
+        element.SetValue(property,value);
+        if(!animate){target.BeginAnimation(property,null);return;}
+        var transition=new DoubleAnimation(current,value,TimeSpan.FromMilliseconds(280)){
+            EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop
+        };
+        target.BeginAnimation(property,transition);
+    }
+
     void Theme(bool value){
         dark=value;
         Btn("Theme").Content=dark?"☾":"☼";
-        string[] names={"Ink","Accent","Muted","Pane","Inset","Solid"};
-        string[] palette=dark?new[]{"#F2F6FF","#A8C5E6","#D6E4FA","#68111F36","#80324C72","#192840"}:
-            new[]{"#1E293B","#5B759E","#435572","#45F9FCFF","#5DEBF4FF","#F8F9FC"};
+        string[] names={"Ink","Accent","Muted","Pane","Inset","Solid","Canvas","Line","Success","Highlight","Topic","Alert","PrimaryGlass"};
+        string[] palette=dark?new[]{"#FFFFFF","#0091FF","#D6EBEBF5","#611C1C1E","#902C2C2E","#1C1C1E",
+                                    "#000000","#24FFFFFF","#30D158","#FF9F0A","#BF5AF2","#FF453A","#EA0091FF"}:
+                                  new[]{"#000000","#0088FF","#3C3C43","#52FFFFFF","#68F2F2F7","#FFFFFF",
+                                    "#FFFFFF","#3D3C3C43","#34C759","#FF9500","#AF52DE","#FF3B30","#EA0088FF"};
+        window.Resources["Reading"]=new BrushConverter().ConvertFromString(dark?"#E61C1C1E":"#E6FFFFFF");
         for(int i=0;i<names.Length;i++)window.Resources[names[i]]=new BrushConverter().ConvertFromString(palette[i]);
         Layout();
         PaintWallpaper();
@@ -142,13 +201,13 @@ partial class Pilot {
         Glass.Paint(stage,dark?night:light,dark);
     }
     void Layout(){
-        UI<UniformGrid>("Tiles").Columns=stage.ActualWidth<1100?4:8;
+        UI<UniformGrid>("Tiles").Columns=stage.ActualWidth<920?2:4;
         UpdateCards();
-        Btn("Find").Content=stage.ActualWidth<1020?"⌕":"⌕  Search notes...    Ctrl K";
+        Btn("Find").Content=stage.ActualWidth<1110?"⌕":"⌕  Search notes...    Ctrl K";
     }
     // Keep the full scroll range, but reuse one viewport of cards plus buffer
     // rows. A circular pool lets overlapping rows keep their bindings on scroll.
-    const double CardHeight=280;
+    const double CardHeight=310;
     List<Note> filteredNotes=new List<Note>();
     List<Note> displayedNotes;
     int firstCard, poolSize;
@@ -197,8 +256,47 @@ partial class Pilot {
         }
     }
     void Go(string name){
+        foreach(string key in new[]{"Home","Semesters","Library"})
+            UI<StackPanel>(key+"Page").Visibility=key==name?Visibility.Visible:Visibility.Collapsed;
+        Btn("BackHome").Visibility=name=="Home"?Visibility.Collapsed:Visibility.Visible;
+        page.ScrollToTop();
         window.UpdateLayout();
-        page.ScrollToVerticalOffset(page.VerticalOffset+UI<FrameworkElement>(name).TranslatePoint(new Point(),page).Y-96);
+        SetBarHidden(false);
+        if(name=="Library")UpdateCards();
+        Glass.Redraw(page);
+    }
+
+    string branch;
+    static readonly string[] branchCodes={"All branches","IT","CSE","ME","ECE"};
+    void OpenBranches(){
+        string[] titles={"All branches","IT · Information Technology","CSE · Computer Science & Engineering",
+                         "ME · Mechanical Engineering","ECE · Electronics and Communication Engineering"};
+        var options=UI<StackPanel>("BranchOptions");
+        options.Children.Clear();
+        for(int i=0;i<branchCodes.Length;i++){
+            string code=branchCodes[i];
+            var row=new Button{Content=titles[i]+(code==branch?"   ✓":""),Margin=new Thickness(0,4,0,4),
+                HorizontalContentAlignment=HorizontalAlignment.Left,FontSize=14};
+            if(code==branch)row.SetResourceReference(Button.BackgroundProperty,"PrimaryGlass");
+            row.Click+=delegate{
+                CloseBranches();
+                if(branch==code)return;
+                branch=code;
+                Btn("Branch").Content=code+"  ⌄";
+                try{Store("branch.json",code);}catch(IOException){}
+                subject.SelectedIndex=0;
+                Filter(true);Home();
+            };
+            options.Children.Add(row);
+        }
+        page.IsEnabled=toolbar.IsEnabled=false;
+        UI<Grid>("BranchPicker").Visibility=Visibility.Visible;
+        Btn("DismissBranch").Focus();
+    }
+    void CloseBranches(){
+        UI<Grid>("BranchPicker").Visibility=Visibility.Collapsed;
+        page.IsEnabled=toolbar.IsEnabled=true;
+        Btn("Branch").Focus();
     }
     void Choose(int i){
         filtering=true;
@@ -209,10 +307,10 @@ partial class Pilot {
         Filter(true);Go("Library");
         if(i!=0 && subject.Items.Count>1)subject.IsDropDownOpen=true;
     }
-    bool InBranch(Note n){return branch.SelectedIndex==0||(n.branches!=null&&n.branches.Contains((string)branch.SelectedItem));}
+    bool InBranch(Note n){return branch=="All branches"||(n.branches!=null&&n.branches.Contains(branch));}
     StackPanel Pair(string title,string caption){
         var box=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        box.Children.Add(new TextBlock{Text=title,TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.Medium});
+        box.Children.Add(new TextBlock{Text=title,TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold});
         var sub=new TextBlock{Text=caption,Margin=new Thickness(0,5,0,0),FontSize=13,TextTrimming=TextTrimming.CharacterEllipsis};
         sub.SetResourceReference(TextBlock.ForegroundProperty,"Muted");box.Children.Add(sub);
         return box;
@@ -226,7 +324,8 @@ partial class Pilot {
             int index=i;
             string title="Semester "+i;
             int count=notes.Count(n=>n.semester==title);
-            var tile=new Button{Height=82,Margin=new Thickness(6,0,6,10),HorizontalContentAlignment=HorizontalAlignment.Left};
+            var tile=new Button{Height=108,Margin=new Thickness(6,0,6,10),HorizontalContentAlignment=HorizontalAlignment.Left};
+            tile.SetResourceReference(Button.BackgroundProperty,"Pane");
             tile.Content=Pair(title,count+(count==1?" note":" notes"));
             tile.Click+=delegate{Choose(index);};tiles.Children.Add(tile);
         }
@@ -239,7 +338,7 @@ partial class Pilot {
             icon.SetResourceReference(TextBlock.ForegroundProperty,"Accent");row.Children.Add(icon);
             var open=new Button{Content=Pair(item.title,item.Summary),HorizontalContentAlignment=HorizontalAlignment.Left,Style=(Style)window.Resources["Link"]};
             open.Click+=delegate{Show(item);};row.Children.Add(open);
-            rows.Children.Add(new Border{Child=row,BorderThickness=new Thickness(0,0,0,1),BorderBrush=new SolidColorBrush(Color.FromArgb(35,112,138,172))});
+            rows.Children.Add(new Border{Child=row,BorderThickness=new Thickness(0,0,0,1),BorderBrush=(Brush)window.Resources["Line"]});
         }
         if(notes.Count==0)rows.Children.Add(new TextBlock{Text=state,Margin=new Thickness(16)});
     }

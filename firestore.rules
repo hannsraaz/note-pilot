@@ -23,39 +23,68 @@ service cloud.firestore {
       return request.resource.data[field] == resource.data[field] + 1;
     }
 
-    function changedByOne(field) {
-      return request.resource.data[field] == resource.data[field] + 1 ||
-        request.resource.data[field] == resource.data[field] - 1;
+    function membership(noteId, collection, field) {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid)/$(collection)/$(noteId);
+      return affectsOnly([field]) && (
+        (incrementedByOne(field) && !exists(path) && existsAfter(path)) ||
+        (resource.data[field] > 0 && request.resource.data[field] == resource.data[field] - 1 &&
+          exists(path) && !existsAfter(path)));
+    }
+
+    function paired(noteId, field, delta) {
+      let path = /databases/$(database)/documents/notes/$(noteId);
+      return getAfter(path).data[field] == get(path).data[field] + delta &&
+        getAfter(path).data[field] >= 0;
+    }
+
+    function commentChange(noteId) {
+      let id = request.resource.data.lastCommentId;
+      let path = /databases/$(database)/documents/notes/$(noteId)/comments/$(id);
+      return affectsOnly(['commentCount', 'lastCommentId']) &&
+        ((incrementedByOne('commentCount') && !exists(path) && existsAfter(path)) ||
+        (resource.data.commentCount > 0 && request.resource.data.commentCount == resource.data.commentCount - 1 &&
+          exists(path) && !existsAfter(path)));
+    }
+
+    function pairedComment(noteId, commentId, delta) {
+      return paired(noteId, 'commentCount', delta) &&
+        getAfter(/databases/$(database)/documents/notes/$(noteId)).data.lastCommentId == commentId;
     }
 
     match /notes/{noteId} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.uploaderId == request.auth.uid;
-      allow update: if isNoteUploader(noteId)
-        || (signedIn() && affectsOnly(['likeCount', 'updatedAt']) && changedByOne('likeCount'))
-        || (signedIn() && affectsOnly(['bookmarkCount', 'updatedAt']) && changedByOne('bookmarkCount'))
-        || (signedIn() && affectsOnly(['commentCount', 'updatedAt']) && changedByOne('commentCount'))
-        || (affectsOnly(['downloadCount', 'updatedAt']) && incrementedByOne('downloadCount'));
+      allow create: if signedIn() && request.resource.data.uploaderId == request.auth.uid &&
+        request.resource.data.likeCount == 0 && request.resource.data.bookmarkCount == 0 &&
+        request.resource.data.commentCount == 0 && request.resource.data.downloadCount == 0;
+      allow update: if (isNoteUploader(noteId) && affectsOnly(['branches', 'title', 'titleLower',
+          'subject', 'subjectLower', 'description', 'category', 'semester', 'tags', 'searchText', 'updatedAt']))
+        || (signedIn() && affectsOnly(['likeCount']) && membership(noteId, 'likedNotes', 'likeCount'))
+        || (signedIn() && affectsOnly(['bookmarkCount']) && membership(noteId, 'savedNotes', 'bookmarkCount'))
+        || (signedIn() && affectsOnly(['commentCount', 'lastCommentId']) && commentChange(noteId))
+        || (affectsOnly(['downloadCount']) && incrementedByOne('downloadCount'));
       allow delete: if isNoteUploader(noteId);
     }
 
     match /notes/{noteId}/comments/{commentId} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid &&
+        pairedComment(noteId, commentId, 1);
       allow delete: if signedIn() &&
-        (resource.data.userId == request.auth.uid || isNoteUploader(noteId));
-      allow update: if false;
+        (resource.data.userId == request.auth.uid || isNoteUploader(noteId)) &&
+        pairedComment(noteId, commentId, -1);
     }
 
     match /users/{userId} {
       allow read, create, update: if isOwner(userId);
-      allow delete: if false;
-    }
-
-    match /users/{userId}/{subcollection}/{documentId} {
-      allow read, delete: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.noteId == documentId;
-      allow update: if false;
+      match /{collection}/{noteId} {
+        function valid(delta) {
+          return (collection == 'likedNotes' && paired(noteId, 'likeCount', delta)) ||
+            (collection == 'savedNotes' && paired(noteId, 'bookmarkCount', delta));
+        }
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && request.resource.data.noteId == noteId && valid(1);
+        allow delete: if isOwner(userId) && valid(-1);
+      }
     }
   }
 }

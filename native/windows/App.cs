@@ -14,6 +14,9 @@ using System.Text.RegularExpressions;
 
 public class Note {
     public string id {get;set;}
+    public int likeCount {get;set;}
+    public int downloadCount {get;set;}
+    public string _updateTime {get;set;}
     public string[] tags {get;set;}
     public string storageProvider {get;set;}
     public string uploaderName {get;set;}
@@ -33,7 +36,7 @@ public class Batch {
 partial class Pilot {
     readonly Window window;
     readonly Canvas list;
-    readonly ComboBox branch,semester,subject;
+    readonly ComboBox semester,subject;
     readonly CheckBox saved;
     readonly TextBox search;
     readonly string dir;
@@ -68,49 +71,37 @@ partial class Pilot {
         dir=folder;
         Directory.CreateDirectory(dir);
         using(var stream=Resource("Main.xaml")) window=(Window)XamlReader.Load(stream);
+        window.FontFamily=new System.Windows.Media.FontFamily(
+            new Uri(AppDomain.CurrentDomain.BaseDirectory), "./fonts/#Poppins, Segoe UI");
         window.Icon=Picture("logo");
         list=UI<Canvas>("Notes"); saved=UI<CheckBox>("Saved"); search=UI<TextBox>("Search");
-        semester=UI<ComboBox>("Semester"); subject=UI<ComboBox>("Subject"); branch=UI<ComboBox>("Branch");
-        branch.ItemsSource=new[]{"All branches","IT","CSE","ECE","ME"};
+        semester=UI<ComboBox>("Semester"); subject=UI<ComboBox>("Subject");
+        branch=Load("branch.json","All branches");
+        if(!branchCodes.Contains(branch))branch=branchCodes[0];
         semester.ItemsSource=new[]{"All semesters"}.Concat(Enumerable.Range(1,8).Select(i=>"Semester "+i));
-        branch.SelectedIndex=semester.SelectedIndex=0;
+        semester.SelectedIndex=0;
         catalog=Load("catalog.json",catalog);
         marks=new HashSet<string>(Load("saved.json",new string[0]));
-        branch.SelectionChanged+=delegate{Filter(true);Home();};
         semester.SelectionChanged+=delegate{Filter(true);};
         subject.SelectionChanged+=delegate{Filter(false);};
         search.TextChanged+=delegate{Filter(false);};
         saved.Click+=delegate{Filter(false);};
         Setup();
-        Btn("Refresh").Click+=async delegate{await Refresh();};
+        if(session!=null)marks.Clear();
+        foreach(string name in new[]{"HomeRefresh","Refresh"})Btn(name).Click+=async delegate{await Refresh();};
         Btn("Bookmark").Click+=async delegate{
             var n=Selected;
-            var user=session==null?null:session.user;
-            Btn("Bookmark").IsEnabled=false;
-            try{
-                bool add=!marks.Contains(n.id);
-                if(user!=null){
-                    string route="/api/notes/"+Uri.EscapeDataString(n.id);
-                    var current=await ApiAsync<Dictionary<string,bool>>("GET",route+"/engagement",null,true);
-                    if(session==null||session.user!=user)return;
-                    if(current["saved"]!=add){
-                        var result=await ApiAsync<Dictionary<string,bool>>("POST",route+"/save",new{},true);
-                        if(session==null||session.user!=user)return;
-                        add=result["saved"];
-                    }
-                }
-                if(add)marks.Add(n.id);else marks.Remove(n.id);
-                if(user==null)Store("saved.json",marks);
-                Filter(false);
-            }catch(Exception){Label("Message").Text="Could not update saved notes. Please try again.";}
-            finally{Btn("Bookmark").IsEnabled=true;}
+            if(n==null)return;
+            try{await SetBookmark(n.id,!marks.Contains(n.id));}
+            catch(Exception){Label("Message").Text="Could not confirm bookmark. Please try again.";}
         };
         Btn("Read").Click+=async delegate{await Open(false);};
         Btn("Export").Click+=async delegate{await Open(true);};
         Filter(true);
     }
     async Task Refresh(){
-        Btn("Refresh").IsEnabled=false;
+        Btn("HomeRefresh").IsEnabled=Btn("Refresh").IsEnabled=false;
+        var sync=session!=null && session.user!=null ? SyncMarks(session.user) : Task.FromResult(0);
         state="Updating…"; Filter(false);
         try{
             var next=new List<Note>();
@@ -125,8 +116,8 @@ partial class Pilot {
             state="Library";
             Store("catalog.json",catalog);
         }catch(Exception){state=catalog.Count==0?"Couldn’t load notes. Try Refresh":"Showing local library";}
-        Btn("Refresh").IsEnabled=true;Home();
-        if(session!=null && session.user!=null)await SyncMarks(session.user);
+        Btn("HomeRefresh").IsEnabled=Btn("Refresh").IsEnabled=true;Home();
+        await sync;
         Filter(true);
     }
     void Filter(bool reset){
@@ -221,12 +212,66 @@ partial class Pilot {
         bool test=args.Length==2 && args[0]=="--smoke";
         var p=new Pilot(test?args[1]:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NotePilot","Library"));
         if(test)p.window.ShowInTaskbar=false;
+        if(!test){
+            p.liveEnabled=!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"manual-refresh"));
+            p.window.StateChanged+=delegate{p.StartLive();};
+            p.window.Closed+=delegate{p.liveEnabled=false;p.StopLive();};
+        }
         p.window.Loaded+=async delegate{
+            p.StartLive();
+            if(File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"manual-refresh"))){
+                p.state=p.catalog.Count==0?"Select Refresh to load notes":"Showing local library";
+                p.Filter(false);
+                p.Home();
+                if(!test)return;
+                p.Preview("Windows-Manual");
+            }
             await p.Refresh();
             if(!test)return;
             try{
                 if(p.state!="Library" || p.Selected==null)throw new Exception(p.state);
-                p.Preview("Windows-Light");p.Theme(true);p.Preview("Windows-Dark");
+                // Wait for Loaded on the newly generated semester lenses before capture.
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                p.Preview("Windows-Light");
+                var toggle=p.Btn("Theme");
+                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast){
+                    if(p.inkOverlay==null)throw new Exception("Missing ink overlay");
+                    toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Task.Delay(380);
+                    p.Preview("Windows-Ink");
+                    for(int i=0;i<60 && p.inkOverlay!=null;i++)await Task.Delay(50);
+                }
+                if(!p.dark || p.inkOverlay!=null)throw new Exception("Theme transition failed");
+                p.Preview("Windows-Dark");
+                p.Btn("Semesters").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(!p.UI<StackPanel>("SemestersPage").IsVisible || p.list.IsVisible)throw new Exception("Semesters page");
+                p.Preview("Windows-Semesters");
+                p.Btn("Branch").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                p.Preview("Windows-Branches");
+                var options=p.UI<StackPanel>("BranchOptions");
+                ((Button)options.Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(p.branch!="IT" || !p.UI<StackPanel>("SemestersPage").IsVisible)throw new Exception("Branch selection");
+                p.OpenBranches();
+                ((Button)options.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                p.Btn("BackHome").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(!p.UI<StackPanel>("HomePage").IsVisible)throw new Exception("Home navigation");
+                p.Btn("BrowseNav").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                // Exercise the real ScrollViewer, including a sub-threshold reversal.
+                double extent=p.page.ExtentHeight;
+                foreach(int offset in new[]{10,160,150,136,148,0}){
+                    p.page.ScrollToVerticalOffset(offset);
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    bool hidden=offset==160 || offset==150 || offset==148;
+                    if(p.barHidden!=hidden || p.page.ExtentHeight!=extent)
+                        throw new Exception("Navigation threshold or layout at "+offset);
+                    if(offset==160 || offset==136 || offset==0){
+                        await Task.Delay(400);
+                        if(p.toolbar.Opacity!=(hidden?0:1))throw new Exception("Navigation opacity at "+offset);
+                        if(offset!=0)p.Preview(hidden?"Windows-Hidden":"Windows-Returned");
+                    }
+                }
                 p.Go("Library");
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 p.Preview("Windows-Library");

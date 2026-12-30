@@ -82,11 +82,11 @@ function renderTrendingSidebar(container, notes) {
   }
 
   container.innerHTML = notes.slice(0, 5).map((note) => `
-    <a class="np-trending-item" href="./note.html?id=${escapeHtml(note.id)}">
+    <a class="np-trending-item" data-live-id="${escapeHtml(note.id)}" href="./note.html?id=${escapeHtml(note.id)}">
       <span class="np-trending-badge">PDF</span>
       <div class="np-trending-info">
         <h4>${escapeHtml(truncate(note.title || "Untitled", 32))}</h4>
-        <span>${summarizeFileSize(note.fileSize)}${note.likeCount != null ? ` · ${formatNumber(note.likeCount)} ${Number(note.likeCount) === 1 ? "like" : "likes"}` : ""}</span>
+        <span>${summarizeFileSize(note.fileSize)}${note.likeCount != null ? ` · <span data-likes>${formatNumber(note.likeCount)} ${Number(note.likeCount) === 1 ? "like" : "likes"}</span>` : ""}</span>
       </div>
     </a>
   `).join("");
@@ -103,11 +103,13 @@ function renderListSkeletons(container, count = 4) {
 }
 
 let summaryRequest = 0;
-async function loadSummary() {
+async function loadSummary(quiet = false) {
   const request = ++summaryRequest;
-  for (const count of document.querySelectorAll("#semesterRow span")) count.textContent = "—";
-  renderListSkeletons(recent, 4);
-  renderListSkeletons(trending, 3);
+  if (quiet !== true) {
+    for (const count of document.querySelectorAll("#semesterRow span")) count.textContent = "—";
+    renderListSkeletons(recent, 4);
+    renderListSkeletons(trending, 3);
+  }
   try {
     const page = await fetchLibrarySummary();
     if (request !== summaryRequest) return;
@@ -122,7 +124,7 @@ async function loadSummary() {
       renderTrendingSidebar(trending, page.trending || []);
     }
   } catch (error) {
-    if (request !== summaryRequest) return;
+    if (request !== summaryRequest || quiet === true) return;
     renderRecentList(recent, []);
     renderTrendingSidebar(trending, []);
     for (const count of document.querySelectorAll("#semesterRow span")) count.textContent = "Browse notes";
@@ -144,6 +146,7 @@ if (!semesterRow && (location.hash === "#browse-section" || new URLSearchParams(
 } else if (!semesterRow && location.hash === "#semester-section") {
   location.replace("./semesters.html");
 } else {
+  document.addEventListener("notechange", ({detail}) => { if (detail.type) loadSummary(true); });
   document.addEventListener("branchchange", loadSummary);
   initShellPage({ onAuthResolved: loadSummary });
 }

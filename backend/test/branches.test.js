@@ -18,7 +18,12 @@ async function request(params) {
 test("legacy assignments apply before totals, trending, searches and semester filters", async t => {
   const docs = Array.from({ length: 42 }, (_, i) => doc(i,
     ["E commerce", "E-Commerce", "ecommerce", " E  COMMERCE "][i - 38] || "Networks"));
-  t.mock.method(globalThis, "fetch", async () => Response.json({ documents: docs }));
+  t.mock.method(globalThis, "fetch", async (url,options) => {
+    if (!url.includes(":runQuery")) return Response.json({documents:docs});
+    const query = JSON.parse(options.body).structuredQuery;
+    assert.equal(query.where.fieldFilter.field.fieldPath,"semester");
+    return Response.json(docs.map(document=>({document})));
+  });
   for (const [branch, total] of [["IT", 42], ["CSE", 38], ["ME", 0], ["ECE", 0]]) {
     const page = await (await request({ branch, paginated: true, summary: true })).json();
     assert.equal(page.stats.total, total);
