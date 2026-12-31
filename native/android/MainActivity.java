@@ -21,6 +21,7 @@ public class MainActivity extends Screen {
     SharedPreferences bookmarks;
     boolean onlySaved;
     private Runnable refreshDetailBookmark;
+    private Discussion discussion;
     ListView list;
     enum Page { HOME, SEMESTERS, LIBRARY }
     Page page=Page.HOME;
@@ -38,7 +39,7 @@ public class MainActivity extends Screen {
             removeBackHandler=null;
         }
     }
-    LinearLayout recent,header,homePage,semesterPage,libraryPage;
+    LinearLayout ranked,recent,header,homePage,semesterPage,libraryPage;
     TextView branchLabel;
     final BaseAdapter adapter=new BaseAdapter(){
         public int getCount(){return page==Page.LIBRARY?results.size():0;}
@@ -130,7 +131,7 @@ public class MainActivity extends Screen {
     }
     String quantity(int n){return n+(n==1?" note":" notes");}
     void read(JSONObject n){
-        startActivity(new Intent(this,Reader.class).putExtra("url",n.optString("downloadUrl")).putExtra("title",n.optString("title")));
+        startActivity(new Intent(this,Reader.class).putExtra("id",n.optString("id")).putExtra("url",n.optString("downloadUrl")).putExtra("title",n.optString("title")));
     }
     void details(JSONObject n){
         Sheet popup=new Sheet("Note details");
@@ -138,6 +139,10 @@ public class MainActivity extends Screen {
         add(box,text(n.optString("subject")+" · "+n.optString("semester"),14,false),0);
         add(box,text(n.optString("title"),21,true),0);
         add(box,text(n.optString("description"),15,false),0);
+        JSONArray tags=n.optJSONArray("tags");
+        StringBuilder meta=new StringBuilder(n.optString("createdAt").split("T")[0]);
+        if(tags!=null)for(int i=0;i<tags.length();i++)meta.append("  #").append(tags.optString(i));
+        if(meta.length()>0)add(box,text(meta.toString(),13,false),0);
         add(box,button("Open PDF",true,v->{popup.dismiss();read(n);}),0);
         Button bookmark=button(marked(n)?"Remove from saved":"Save note",false,v->{
             String noteId=n.optString("id");
@@ -147,22 +152,28 @@ public class MainActivity extends Screen {
             popup.dismiss();filter();
         });
         add(box,bookmark,0);
+        Discussion current=new Discussion(this,n,popup);
+        discussion=current;
+        current.mount();
         Runnable repaint=()->bookmark.setText(marked(n)?"Remove from saved":"Save note");
         refreshDetailBookmark=repaint;
         popup.setOnDismissListener(dialog->{
             if(refreshDetailBookmark==repaint)refreshDetailBookmark=null;
+            if(discussion==current){discussion=null;live.watch("");}
         });
         popup.present();
     }
     private final Map<String,Boolean> pending=new HashMap<>();
     private final Map<String,String> versions=new HashMap<>();
     private int markRevision;
-    private final Live live=new Live(this,event->{
+    final Live live=new Live(this,event->{
         if(event.has("type")){
             if(refresh.isEnabled())update(false);
             return;
         }
         String id=event.optString("id");
+        if(discussion!=null && discussion.id.equals(id))discussion.receive(event);
+        else if(event.has("likeCount")||event.has("downloadCount"))updateCounts(id,event);
         if(event.has("saved") && fresh(id,event)){
             markRevision++;
             bookmarks.edit().putBoolean(id,event.optBoolean("saved")).apply();
@@ -257,15 +268,29 @@ public class MainActivity extends Screen {
         });
         syncBookmarks();
     }
+    void updateCounts(String id,JSONObject change){
+        ArrayList<JSONObject> top=new ArrayList<>();
+        for(int i=0;i<catalog.length();i++){
+            JSONObject n=catalog.optJSONObject(i);
+            if(n.optString("id").equals(id)){
+                for(String field:new String[]{"likeCount","downloadCount","bookmarkCount"})
+                    if(change.has(field))try{n.put(field,change.optInt(field));}catch(JSONException ignored){}
+            }
+            if(inBranch(n))top.add(n);
+        }
+        if(change.has("likeCount")||change.has("downloadCount"))rank(top);
+    }
     void populate(){
         filter();
         branchLabel.setText(branch);
         branchLabel.setVisibility(branch.equals("All branches")?View.GONE:View.VISIBLE);
         recent.removeAllViews();
+        ArrayList<JSONObject> top=new ArrayList<>();
         int[] total=new int[8];
         for(int i=0;i<catalog.length();i++){
             JSONObject n=catalog.optJSONObject(i);if(!inBranch(n))continue;
             for(int j=0;j<8;j++)if(n.optString("semester").equals("Semester "+(j+1)))total[j]++;
+            top.add(n);
             if(recent.getChildCount()>=5)continue;
             LinearLayout row=stack(false),copy=stack(true);
             row.setPadding(dp(7),dp(9),dp(7),dp(9));
@@ -277,8 +302,16 @@ public class MainActivity extends Screen {
             add(row,icon("download",v->read(n)),0);
             row.setOnClickListener(v->details(n));add(recent,row,0);
         }
+        rank(top);
         if(recent.getChildCount()==0)add(recent,text(state+" · No notes",15,false),0);
         for(int i=0;i<8;i++)counts[i].setText(quantity(total[i]));
+    }
+    private void rank(ArrayList<JSONObject> top){
+        top.sort(Comparator.<JSONObject>comparingInt(n->n.optInt("likeCount")).reversed()
+            .thenComparing(Comparator.<JSONObject>comparingInt(n->n.optInt("downloadCount")).reversed()));
+        ranked.removeAllViews();
+        for(JSONObject n:top.subList(0,Math.min(5,top.size())))
+            add(ranked,link(n.optString("title")+" · "+n.optInt("likeCount")+" likes",v->details(n)),0);
     }
     void openAccount(String view){
         startActivityForResult(new Intent(this,Account.class).putExtra("view",view),42);
@@ -402,6 +435,9 @@ public class MainActivity extends Screen {
         add(hero,shortcuts,0);
         TextView latest=heading("Recent uploads",22);latest.setPadding(0,dp(14),0,dp(16));add(hero,latest,0);
         recent=stack(true);readingSurface(recent,22);add(hero,recent,0);
+        TextView top=heading("Top notes by likes",22);
+        top.setPadding(0,dp(18),0,dp(12));add(hero,top,0);
+        ranked=stack(true);readingSurface(ranked,22);add(hero,ranked,0);
     }
     void semesterScreen(){
         LinearLayout block=semesterPage=section();

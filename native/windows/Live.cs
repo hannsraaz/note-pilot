@@ -11,6 +11,10 @@ partial class Pilot {
     class Update {
         public string id {get;set;}
         public string type {get;set;}
+        public bool? liked {get;set;}
+        public int? bookmarkCount {get;set;}
+        public Reply comment {get;set;}
+        public string removed {get;set;}
         public int? likeCount {get;set;}
         public int? downloadCount {get;set;}
         public bool? saved {get;set;}
@@ -65,6 +69,15 @@ partial class Pilot {
         }
     }
 
+    void UpdateRanking(string id,Update change){
+        var item=catalog.FirstOrDefault(n=>n.id==id);
+        if(item==null)return;
+        int likes=change.likeCount??item.likeCount, downloads=change.downloadCount??item.downloadCount;
+        if(item.likeCount==likes && item.downloadCount==downloads)return;
+        item.likeCount=likes;
+        item.downloadCount=downloads;
+        Rank(catalog.Where(InBranch).ToList());
+    }
     void StopLive(){
         if(subscription!=null)subscription.Cancel();
         subscription=null;
@@ -83,9 +96,9 @@ partial class Pilot {
                 using(var lifetime=CancellationTokenSource.CreateLinkedTokenSource(stop)){
                     await ws.ConnectAsync(new Uri(API_BASE.Replace("https:", "wss:")+"/api/live"),stop);
                     string token=session==null?"":session.token;
-                    var hello=Encoding.UTF8.GetBytes(json.Serialize(new {token=token,cards=true}));
+                    var hello=Encoding.UTF8.GetBytes(json.Serialize(new {token=token,cards=true,note=watchedNote}));
                     await ws.SendAsync(new ArraySegment<byte>(hello),WebSocketMessageType.Text,true,stop);
-                    var bytes=new byte[4096];
+                    var bytes=new byte[65536];
                     while(!stop.IsCancellationRequested){
                         var result=await ws.ReceiveAsync(new ArraySegment<byte>(bytes),lifetime.Token);
                         if(result.MessageType==WebSocketMessageType.Close){
@@ -100,6 +113,9 @@ partial class Pilot {
                             if(change.until>0)lifetime.CancelAfter((int)Math.Max(1000,change.until-(DateTime.UtcNow-new DateTime(1970,1,1)).TotalMilliseconds));
                             if(!reconnecting){reconnecting=true;continue;}
                         }
+                        if(stop.IsCancellationRequested)return;
+                        if(change.likeCount.HasValue || change.downloadCount.HasValue)UpdateRanking(change.id,change);
+                        if(onDiscussion!=null && Selected!=null && change.id==Selected.id)onDiscussion(change);
                         if(change.likeCount.HasValue || change.downloadCount.HasValue){
                             if(reloadDashboard!=null && updateStats!=null)updateStats(change);
                             continue;

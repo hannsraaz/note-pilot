@@ -82,8 +82,12 @@ public class Reader extends Screen {
         if(result==RESULT_OK&&request==1&&data!=null)worker.execute(()->{
             try(InputStream in=new FileInputStream(file);OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
                 Library.copy(in,out,104857600);
-                runOnUiThread(()->message("PDF exported"));
-            }catch(Exception e){runOnUiThread(()->message("Export failed"));}
+                }catch(Exception e){runOnUiThread(()->message("Export failed"));return;}
+            runOnUiThread(()->message("PDF exported"));
+            String id=getIntent().getStringExtra("id");
+            if(id!=null&&!id.isEmpty())try{
+                Account.api(this,"POST","/api/notes/"+android.net.Uri.encode(id)+"/download",null,false);
+            }catch(Exception ignored){}
         });
     }
     @Override protected void onSaveInstanceState(Bundle b){

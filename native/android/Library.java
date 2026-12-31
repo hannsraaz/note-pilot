@@ -41,7 +41,7 @@ final class Library {
             JSONArray batch=page.getJSONArray("notes");
             for(int i=0;i<batch.length();i++){
                 JSONObject original=batch.getJSONObject(i), n=new JSONObject();
-                for(String key:new String[]{"id","uploaderName","title","description","category","subject","semester","branches","downloadUrl"})
+                for(String key:new String[]{"id","uploaderName","title","description","category","subject","semester","branches","downloadUrl","createdAt","tags","searchText","likeCount","downloadCount","bookmarkCount","commentCount"})
                     n.put(key,original.opt(key));
                 notes.put(n);
             }

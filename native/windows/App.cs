@@ -14,10 +14,13 @@ using System.Text.RegularExpressions;
 
 public class Note {
     public string id {get;set;}
+    public int bookmarkCount {get;set;}
+    public int commentCount {get;set;}
     public int likeCount {get;set;}
     public int downloadCount {get;set;}
     public string _updateTime {get;set;}
     public string[] tags {get;set;}
+    public string createdAt {get;set;}
     public string searchText {get;set;}
     public string storageProvider {get;set;}
     public string uploaderName {get;set;}
@@ -155,7 +158,8 @@ partial class Pilot {
         if(n==null)return;
         Label("Heading").Text=n.title;
         Label("Meta").Text=n.Summary;
-        Label("Info").Text=n.category+"   ·   "+String.Join(", ",n.branches??new string[0])+"\n\n"+n.description;
+        string tags=String.Join("  ",(n.tags??new string[0]).Select(t=>"#"+t));
+        Label("Info").Text=n.category+"   ·   "+String.Join(", ",n.branches??new string[0])+"\n"+(n.createdAt??"").Split('T')[0]+"  "+tags+"\n\n"+n.description;
         Btn("Bookmark").Content=marks.Contains(n.id)?"Remove from saved":"Save note";
         Label("Message").Text=busy?"Downloading PDF…":"";
     }
@@ -207,6 +211,7 @@ partial class Pilot {
                 if(dlg.ShowDialog(window)==true){
                     if(!dlg.FileName.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase))throw new IOException();
                     File.Copy(file,dlg.FileName,true);
+                    CountExport(n);
                 }
             }else System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file){UseShellExecute=true});
             Label("Message").Text=Selected==n?"Available offline":"";
@@ -286,6 +291,18 @@ partial class Pilot {
                 ((NoteAction)p.window.Tag).Execute(n);
                 if(p.UI<Grid>("Overlay").Visibility!=Visibility.Visible || p.Label("Heading").Text!=n.title)
                     throw new Exception("Note details");
+                var discussion=p.UI<StackPanel>("Discussion");
+                if(p.UI<StackPanel>("Ranked").Children.Count!=Math.Min(5,p.catalog.Count)
+                    || !discussion.Children.OfType<Button>().Any(b=>Equals(b.Content,"Show comments")))
+                    throw new Exception("Missing rankings or discussion");
+                var fake=new Update{id=n.id,comment=new Reply{id="local",userName="Student",text="Local test"}};
+                p.onDiscussion(fake);p.onDiscussion(fake);
+                var replies=discussion.Children.OfType<StackPanel>().Single();
+                if(replies.Children.Count!=1)throw new Exception("Duplicate comment");
+                p.onDiscussion(new Update{id=n.id,removed="local"});
+                p.onDiscussion(fake);
+                if(replies.Children.Count!=0)throw new Exception("Removed comment reappeared");
+                p.Preview("Windows-Discussion");
                 p.Close();
                 p.OpenAccount("dashboard");
                 p.Preview("Windows-Login");

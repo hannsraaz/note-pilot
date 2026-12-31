@@ -106,6 +106,10 @@
      <TextBlock Style="{StaticResource Section}" VerticalAlignment="Center" Text="Recent uploads"/>
     </DockPanel>
     <Border Background="{DynamicResource Reading}" CornerRadius="22" Padding="12,6"><StackPanel Name="Recent"/></Border>
+    <StackPanel Name="Ranking">
+     <TextBlock Style="{StaticResource Section}" Text="Top notes by likes" Margin="0,18,0,10"/>
+     <Border Background="{DynamicResource Reading}" CornerRadius="22" Padding="12,6"><StackPanel Name="Ranked"/></Border>
+    </StackPanel>
     </StackPanel>
     <StackPanel Name="SemestersPage" Visibility="Collapsed">
      <TextBlock Text="Semesters" FontSize="38" FontWeight="Bold" Margin="0,24,0,8"/>
@@ -193,7 +197,7 @@
   </Grid>
   <Grid Name="Overlay" Visibility="Collapsed" Background="#66000000">
    <g:Glass Style="{StaticResource {x:Type g:Glass}}" Width="460" MaxHeight="480" VerticalAlignment="Center" Padding="24" Background="{DynamicResource Solid}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Name="NoteScroll" VerticalScrollBarVisibility="Auto">
      <StackPanel>
       <DockPanel><Button Name="Close" Style="{StaticResource Link}" DockPanel.Dock="Right" Content="✕" AutomationProperties.Name="Close"/>
        <TextBlock Name="Meta" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/></DockPanel>
@@ -202,6 +206,7 @@
       <Button Name="Read" Style="{StaticResource Primary}" Content="Open PDF"/>
       <Button Name="Bookmark" Margin="0,8" Content="Save note"/>
       <Button Name="Export" Content="Save PDF as…"/>
+      <StackPanel Name="Discussion"/>
       <TextBlock Name="Message" Margin="0,14" TextWrapping="Wrap"/>
      </StackPanel>
     </ScrollViewer>

@@ -16,6 +16,12 @@ final class Live extends WebSocketListener {
     private int failures;
     private boolean connected;
     private String token;
+    private String note="";
+    void watch(String id){
+        if(note.equals(id))return;
+        note=id;
+        if(current!=null){stop();connected=false;start();}
+    }
 
     Live(Screen screen, Consumer<JSONObject> receive) {
         this.screen = screen;
@@ -35,7 +41,7 @@ final class Live extends WebSocketListener {
     }
     @Override public void onOpen(WebSocket ws, Response response) {
         ui.post(() -> {
-            if (ws == current) ws.send("{\"cards\":" + (screen instanceof Account) + ",\"token\":" + JSONObject.quote(token) + "}");
+            if (ws == current) ws.send("{\"note\":"+JSONObject.quote(note)+",\"cards\":" + true + ",\"token\":" + JSONObject.quote(token) + "}");
         });
     }
     @Override public void onMessage(WebSocket ws, String text) {

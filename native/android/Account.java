@@ -466,7 +466,7 @@ public class Account extends Screen {
         meta.setTextColor(muted);
         add(card, meta, 0);
         LinearLayout row = stack(false);
-        add(row, link("Open PDF", v -> startActivity(new Intent(this, Reader.class)
+        add(row, link("Open PDF", v -> startActivity(new Intent(this, Reader.class).putExtra("id",n.optString("id"))
                 .putExtra("url", n.optString("downloadUrl"))
                 .putExtra("title", n.optString("title")))), 0);
         if (owner) {

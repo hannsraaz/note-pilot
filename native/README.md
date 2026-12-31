@@ -2,11 +2,13 @@
 
 These are standalone library clients for the public NotePilot API. Android uses Java platform widgets and PdfRenderer. Windows uses C# and WPF with the registered PDF reader. Neither client hosts a browser.
 
+Home shows recent uploads and the top five notes by likes, downloads and recency. Open Semesters to choose a semester or Library to search directly. Use **Back to home** to return. Open the branch picker from the Windows toolbar or the Android menu. Both apps remember the choice on this device and preselect a specific branch for new uploads. Select **All branches** to browse the full catalog.
+
 Search the catalog, filter by branch, semester and subject, then select a note to read or bookmark it. Guest bookmarks stay on this device. Signed-in bookmarks use the NotePilot account. Opening a PDF caches it for offline use. Bookmarking alone saves only the reference. Use Export on Android or Save PDF as on Windows for a separate copy. The apps read public Google Drive and NotePilot PDFs up to 100 MiB.
 
 ## Accounts and uploads
 
-Use an email address and password to sign in or create an account. The dashboard shows uploads, saved notes, likes and downloads. Owners can edit details or delete their notes. Comments remain on the website.
+Use an email address and password to sign in or create an account. The dashboard shows uploads, saved notes, likes and downloads. Owners can edit details or delete their notes. Open note details to browse related notes and load comments in pages of 20. Signed-in students can like notes, post public comments and delete their own comments. A successful PDF export reports a download when online.
 
 ### Continue with Google
 

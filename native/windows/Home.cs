@@ -329,6 +329,7 @@ partial class Pilot {
             tile.Content=Pair(title,count+(count==1?" note":" notes"));
             tile.Click+=delegate{Choose(index);};tiles.Children.Add(tile);
         }
+        Rank(notes);
         foreach(var item in notes.Take(5)){
             var row=new DockPanel{Height=70};
             var arrow=new Button{Content="↓",FontSize=20,Style=(Style)window.Resources["Link"],ToolTip="Save PDF"};
@@ -342,12 +343,24 @@ partial class Pilot {
         }
         if(notes.Count==0)rows.Children.Add(new TextBlock{Text=state,Margin=new Thickness(16)});
     }
+    void Rank(List<Note> notes){
+        var ranked=UI<StackPanel>("Ranked");
+        ranked.Children.Clear();
+        UI<StackPanel>("Ranking").Visibility=notes.Count==0?Visibility.Collapsed:Visibility.Visible;
+        foreach(var item in notes.OrderByDescending(n=>n.likeCount).ThenByDescending(n=>n.downloadCount).Take(5)){
+            var entry=new Button{Content=Pair(item.title,item.likeCount+" likes · "+item.Summary),Style=(Style)window.Resources["Link"],HorizontalContentAlignment=HorizontalAlignment.Left};
+            entry.Click+=delegate{Show(item);};
+            ranked.Children.Add(entry);
+        }
+    }
     void Show(Note note){
         Selected=note;Details();
+        UI<ScrollViewer>("NoteScroll").ScrollToTop();
+        ShowDiscussion(note);
         UI<Grid>("Overlay").Visibility=Visibility.Visible;
         UI<Glass>("Toolbar").IsEnabled=false;page.IsEnabled=false;Btn("Close").Focus();
     }
-    void Close(){UI<Grid>("Overlay").Visibility=Visibility.Collapsed;UI<Glass>("Toolbar").IsEnabled=true;page.IsEnabled=true;}
+    void Close(){EndDiscussion();UI<Grid>("Overlay").Visibility=Visibility.Collapsed;UI<Glass>("Toolbar").IsEnabled=true;page.IsEnabled=true;}
     void Preview(string name){
         window.UpdateLayout();
         var shot=new RenderTargetBitmap((int)stage.ActualWidth,(int)stage.ActualHeight,96,96,PixelFormats.Pbgra32);
