@@ -9,7 +9,7 @@ Copy-Item "$root\windows\installer.nsi","$root\windows\NotePilot.ico" $build
 Copy-Item "$root\docs\windows-privacy.txt" $build
 Push-Location $build
 try {
-    & "$fx\csc.exe" /nologo /target:winexe /codepage:65001 /optimize /win32icon:NotePilot.ico /out:NotePilot.exe "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Web.Extensions.dll,System.Security.dll "/resource:$PSScriptRoot\Main.xaml,Main.xaml" "/resource:$root\assets\app-192.png,logo" "/resource:$root\assets\google-g.png,google" "$PSScriptRoot\GoogleLogin.cs" "/resource:$root\assets\study-background-white.png,art" "/resource:$root\assets\study-background-black.png,night" "$PSScriptRoot\Home.cs" "$PSScriptRoot\Glass.cs" "$PSScriptRoot\Account.cs" "$PSScriptRoot\Live.cs" "$PSScriptRoot\App.cs"
+    & "$fx\csc.exe" /nologo /target:winexe /codepage:65001 /optimize /win32icon:NotePilot.ico /out:NotePilot.exe "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Web.Extensions.dll,System.Security.dll "/resource:$PSScriptRoot\Main.xaml,Main.xaml" "/resource:$root\assets\app-192.png,logo" "/resource:$root\assets\google-g.png,google" "$PSScriptRoot\GoogleLogin.cs" "/resource:$root\assets\study-background-white.png,art" "/resource:$root\assets\study-background-black.png,night" "$PSScriptRoot\Home.cs" "$PSScriptRoot\Glass.cs" "$PSScriptRoot\Account.cs" "$PSScriptRoot\Live.cs" "$PSScriptRoot\SubjectGroups.cs" "$PSScriptRoot\App.cs"
     if($LASTEXITCODE){throw "Desktop build failed"}
     & $NSIS /V2 installer.nsi
     if($LASTEXITCODE){throw "Installer build failed"}

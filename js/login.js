@@ -73,7 +73,9 @@ loginForm?.addEventListener("submit", async (event) => {
       password: formData.get("password")
     });
   } catch (error) {
-    showToast(error.message, "error");
+    const invalidLogin = ["INVALID_LOGIN_CREDENTIALS", "INVALID_PASSWORD", "EMAIL_NOT_FOUND"]
+      .includes(error.message);
+    showToast(invalidLogin ? "Check your email and password." : error.message, "error");
   } finally {
     setLoading(false);
   }

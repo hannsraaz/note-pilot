@@ -18,6 +18,7 @@ public class Note {
     public int downloadCount {get;set;}
     public string _updateTime {get;set;}
     public string[] tags {get;set;}
+    public string searchText {get;set;}
     public string storageProvider {get;set;}
     public string uploaderName {get;set;}
     public string title {get;set;}
@@ -117,9 +118,10 @@ partial class Pilot {
             Store("catalog.json",catalog);
         }catch(Exception){state=catalog.Count==0?"Couldn’t load notes. Try Refresh":"Showing local library";}
         Btn("HomeRefresh").IsEnabled=Btn("Refresh").IsEnabled=true;Home();
-        await sync;
         Filter(true);
+        await sync;
     }
+    SubjectGroups subjects = new SubjectGroups();
     void Filter(bool reset){
         if(filtering)return;
         filtering=true;
@@ -127,16 +129,21 @@ partial class Pilot {
         var group=catalog.Where(n=>InBranch(n) &&
             (semester.SelectedIndex==0 || n.semester==(string)semester.SelectedItem));
         if(reset){
-            var prev=subject.SelectedItem;
-            subject.ItemsSource=new[]{"All subjects"}.Concat(group.Select(n=>n.subject).Where(s=>!String.IsNullOrEmpty(s)).Distinct().OrderBy(s=>s)).ToArray();
-            subject.SelectedItem=prev;
-            if(subject.SelectedIndex<0)subject.SelectedIndex=0;
+            var prev=subject.SelectedItem as string;
+            subjects=new SubjectGroups();
+            foreach(var note in group)subjects.Add(note.subject);
+            subject.ItemsSource=subjects.Choices();
+            subject.SelectedItem=subjects.Resolve(prev);
         }
         Label("Hint").Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
-        var results=group.Where(n=>(subject.SelectedIndex==0 || n.subject==(string)subject.SelectedItem)
+        var term=search.Text.Trim();
+        var matchingSubjects=subjects.Matching(term);
+        var results=group.Where(n=>(subject.SelectedIndex<=0 || subjects.Name(n.subject)==(string)subject.SelectedItem)
             && (category.SelectedIndex==0||n.category==(string)category.SelectedItem)
             && (saved.IsChecked!=true || marks.Contains(n.id))
-            && (n.title+" "+n.Summary+" "+n.description+" "+n.category).IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0).ToList();
+            && (term.Length==0 || matchingSubjects.Contains(subjects.Name(n.subject)) ||
+                String.Join(" ",n.title,n.subject,n.description,n.category,n.semester,
+                    String.Join(" ",n.tags??new string[0]),n.searchText).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0)).ToList();
         filteredNotes=results;
         UpdateCards();
         if(UI<Grid>("Overlay").Visibility!=Visibility.Visible)Selected=results.FirstOrDefault(n=>old!=null && n.id==old.id)??results.FirstOrDefault();
@@ -303,7 +310,7 @@ partial class Pilot {
                 p.search.Clear();
                 p.page.ScrollToTop();p.window.UpdateLayout();
                 if(p.Btn("Account").ActualWidth<40)throw new Exception("Narrow toolbar");
-                p.semester.SelectedItem=n.semester; p.subject.SelectedItem=n.subject; p.search.Text=n.title;
+                p.semester.SelectedItem=n.semester; p.subject.SelectedItem=p.subjects.Name(n.subject); p.search.Text=n.title;
                 if(p.Selected==null)throw new Exception("Filter");
                 string file=await p.Fetch(n);
                 File.WriteAllText(Path.Combine(p.dir,"test.txt"),p.catalog.Count+" notes, PDF bytes "+new FileInfo(file).Length);

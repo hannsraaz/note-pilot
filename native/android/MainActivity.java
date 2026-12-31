@@ -20,6 +20,7 @@ public class MainActivity extends Screen {
     TextView[] counts=new TextView[8];
     SharedPreferences bookmarks;
     boolean onlySaved;
+    private Runnable refreshDetailBookmark;
     ListView list;
     enum Page { HOME, SEMESTERS, LIBRARY }
     Page page=Page.HOME;
@@ -86,17 +87,43 @@ public class MainActivity extends Screen {
     boolean matches(JSONObject n){
         return (semester.equals("All semesters")||semester.equals(n.optString("semester")))&&inBranch(n);
     }
+    private SubjectGroups groups;
+    private JSONArray groupedCatalog;
+    private String groupedSemester, groupedBranch;
+    private void updateSubjects(){
+        if(groupedCatalog==catalog && semester.equals(groupedSemester) && branch.equals(groupedBranch))return;
+        groups=new SubjectGroups();
+        for(int i=0;i<catalog.length();i++){
+            JSONObject n=catalog.optJSONObject(i);
+            if(matches(n))groups.add(n.optString("subject"));
+        }
+        groupedCatalog=catalog;
+        groupedSemester=semester;
+        groupedBranch=branch;
+        if(catalog.length()>0)subject=groups.resolve(subject);
+    }
     void filter(){
+        updateSubjects();
+        if(refreshDetailBookmark!=null)refreshDetailBookmark.run();
         semesters.setText(semester);subjects.setText(subject);categories.setText(category);
         saved.setText(onlySaved?"Show all":"Saved");
         String term=search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        Set<String> matchingSubjects=groups.matching(term);
         results.clear();
         for(int i=0;i<catalog.length();i++){
             JSONObject n=catalog.optJSONObject(i);
-            if(!matches(n)||(onlySaved&&!marked(n))||(!subject.equals("All subjects")&&!n.optString("subject").equals(subject)))continue;
+            if(!matches(n)||(onlySaved&&!marked(n)))continue;
+            String name=groups.name(n.optString("subject"));
+            if(!SubjectGroups.ALL.equals(subject)&&!name.equals(subject))continue;
             if(!category.equals("All categories")&&!category.equals(n.optString("category")))continue;
-            String content=n.optString("title")+" "+n.optString("subject")+" "+n.optString("description")+" "+n.optString("category");
-            if(content.toLowerCase(Locale.ROOT).contains(term))results.add(n);
+            if(term.isEmpty()||matchingSubjects.contains(name)){results.add(n);continue;}
+            StringBuilder content=new StringBuilder(n.optString("title")).append(' ').append(n.optString("subject"))
+                .append(' ').append(n.optString("description")).append(' ').append(n.optString("category"))
+                .append(' ').append(n.optString("semester"));
+            JSONArray tags=n.optJSONArray("tags");
+            if(tags!=null)for(int j=0;j<tags.length();j++)content.append(' ').append(tags.optString(j));
+            content.append(' ').append(n.optString("searchText"));
+            if(content.toString().toLowerCase(Locale.ROOT).contains(term))results.add(n);
         }
         adapter.notifyDataSetChanged();
         status.setText((pending.isEmpty()?state:"Saving bookmark…")+" · "+(results.isEmpty()?"No notes":quantity(results.size())));
@@ -112,13 +139,19 @@ public class MainActivity extends Screen {
         add(box,text(n.optString("title"),21,true),0);
         add(box,text(n.optString("description"),15,false),0);
         add(box,button("Open PDF",true,v->{popup.dismiss();read(n);}),0);
-        add(box,button(marked(n)?"Remove from saved":"Save note",false,v->{
+        Button bookmark=button(marked(n)?"Remove from saved":"Save note",false,v->{
             String noteId=n.optString("id");
             final boolean add=!marked(n);
             if(Account.isSignedIn(this)) setBookmark(noteId,add);
             else bookmarks.edit().putBoolean(noteId,add).apply();
             popup.dismiss();filter();
-        }),0);
+        });
+        add(box,bookmark,0);
+        Runnable repaint=()->bookmark.setText(marked(n)?"Remove from saved":"Save note");
+        refreshDetailBookmark=repaint;
+        popup.setOnDismissListener(dialog->{
+            if(refreshDetailBookmark==repaint)refreshDetailBookmark=null;
+        });
         popup.present();
     }
     private final Map<String,Boolean> pending=new HashMap<>();
@@ -183,7 +216,11 @@ public class MainActivity extends Screen {
         String uid=Account.prefs(this).getString("uid","");
         SharedPreferences previous=bookmarks;
         bookmarks=getSharedPreferences(uid.isEmpty()?"saved":"saved-"+uid,MODE_PRIVATE);
-        if(previous!=bookmarks){pending.clear();versions.clear();}
+        if(previous!=bookmarks){
+            pending.clear();
+            versions.clear();
+            filter();
+        }
         final int revision=++markRevision;
         if(uid.isEmpty() || !pending.isEmpty())return;
         SharedPreferences target=bookmarks;
@@ -388,12 +425,8 @@ public class MainActivity extends Screen {
         filter();navigate(Page.LIBRARY);if(!s.equals("All semesters"))pickSubject();
     }
     void pickSubject(){
-        TreeSet<String> options=new TreeSet<>();
-        for(int i=0;i<catalog.length();i++){
-            JSONObject n=catalog.optJSONObject(i);
-            if(matches(n))options.add(n.optString("subject"));
-        }
-        ArrayList<String> names=new ArrayList<>(options);names.add(0,"All subjects");
+        updateSubjects();
+        ArrayList<String> names=groups.choices();
         chooseSelected("Subject",names.toArray(new String[0]),subject,s->{subject=s;filter();});
     }
     void library(){
