@@ -1,7 +1,7 @@
 Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
-Name "NotePilot"
+Name "Syllo"
 OutFile "NotePilot-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\NotePilot"
 Icon "NotePilot.ico"
@@ -9,10 +9,10 @@ UninstallIcon "NotePilot.ico"
 SetCompressor /SOLID lzma
 VIProductVersion "2.9.0.0"
 VIAddVersionKey /LANG=1033 "ProductVersion" "2.9.0.0"
-VIAddVersionKey /LANG=1033 "ProductName" "NotePilot"
-VIAddVersionKey /LANG=1033 "FileDescription" "NotePilot desktop installer"
+VIAddVersionKey /LANG=1033 "ProductName" "Syllo"
+VIAddVersionKey /LANG=1033 "FileDescription" "Syllo desktop installer"
 VIAddVersionKey /LANG=1033 "FileVersion" "2.9.0"
-VIAddVersionKey /LANG=1033 "LegalCopyright" "NotePilot"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Syllo"
 !define URL "https://hannsraaz.github.io/note-pilot/"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NotePilotWeb"
 !include "MUI2.nsh"
@@ -21,18 +21,18 @@ Var StartupRefresh
 Var RefreshControl
 !define MUI_ICON "NotePilot.ico"
 !define MUI_UNICON "NotePilot.ico"
-!define MUI_WELCOMEPAGE_TITLE "Install NotePilot"
+!define MUI_WELCOMEPAGE_TITLE "Install Syllo"
 !define MUI_WELCOMEPAGE_TEXT "Browse and save college notes from your desktop.$\r$\n$\r$\nSetup creates Start menu and desktop shortcuts for your account. Connect once to load the library. Opened PDFs are saved for offline reading."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_HEADER_TEXT "Windows privacy policy"
-!define MUI_PAGE_HEADER_SUBTEXT "Review what NotePilot stores and sends before installing."
+!define MUI_PAGE_HEADER_SUBTEXT "Review what Syllo stores and sends before installing."
 !define MUI_LICENSEPAGE_TEXT_TOP "Scroll to read the policy. Use Next to choose startup behavior."
-!define MUI_LICENSEPAGE_TEXT_BOTTOM "A copy will be installed with NotePilot."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "A copy will be installed with Syllo."
 !define MUI_LICENSEPAGE_BUTTON "Next >"
 !insertmacro MUI_PAGE_LICENSE "windows-privacy.txt"
 Page custom StartupPage SaveStartup
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TEXT "Open NotePilot from the Start menu or your desktop."
+!define MUI_FINISHPAGE_TEXT "Open Syllo from the Start menu or your desktop."
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -48,13 +48,13 @@ Function .onInit
 FunctionEnd
 
 Function StartupPage
-  !insertmacro MUI_HEADER_TEXT "Online library" "Choose when NotePilot connects."
+  !insertmacro MUI_HEADER_TEXT "Online library" "Choose when Syllo connects."
   nsDialogs::Create 1018
   Pop $0
   ${NSD_CreateCheckbox} 0 10u 100% 24u "Refresh the catalog and sync signed-in bookmarks on startup"
   Pop $RefreshControl
   ${NSD_SetState} $RefreshControl $StartupRefresh
-  ${NSD_CreateLabel} 0 40u 100% 60u "Leave this off to start with your local library. Select Refresh inside the app to connect to NotePilot. Signing in, viewing online PDFs and sharing notes also use the network when requested."
+  ${NSD_CreateLabel} 0 40u 100% 60u "Leave this off to start with your local library. Select Refresh inside the app to connect to Syllo. Signing in, viewing online PDFs and sharing notes also use the network when requested."
   Pop $0
   nsDialogs::Show
 FunctionEnd
@@ -72,12 +72,12 @@ Var DesktopLink
     StrCpy $Menu "$INSTDIR\Menu.lnk"
     StrCpy $DesktopLink "$INSTDIR\Desktop.lnk"
   !else
-    StrCpy $Menu "$SMPROGRAMS\NotePilot.lnk"
-    StrCpy $DesktopLink "$DESKTOP\NotePilot.lnk"
+    StrCpy $Menu "$SMPROGRAMS\Syllo.lnk"
+    StrCpy $DesktopLink "$DESKTOP\Syllo.lnk"
   !endif
 !macroend
 
-Section "NotePilot"
+Section "Syllo"
   !ifdef VERIFY
     StrCpy $INSTDIR "$EXEDIR\test-app"
   !endif
@@ -103,11 +103,18 @@ Section "NotePilot"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ClearErrors
-  CreateShortcut "$Menu" "$INSTDIR\NotePilot.exe" "" "$INSTDIR\NotePilot.ico" 0 SW_SHOWNORMAL "" "NotePilot PDF library"
-  IfErrors failed
-  CreateShortcut "$DesktopLink" "$INSTDIR\NotePilot.exe" "" "$INSTDIR\NotePilot.ico" 0 SW_SHOWNORMAL "" "NotePilot PDF library"
   !ifndef VERIFY
-    WriteRegStr HKCU "${KEY}" "DisplayName" "NotePilot"
+    IfFileExists "$Menu" +2
+    Rename "$SMPROGRAMS\NotePilot.lnk" "$Menu"
+    IfFileExists "$DesktopLink" +2
+    Rename "$DESKTOP\NotePilot.lnk" "$DesktopLink"
+    ClearErrors
+  !endif
+  CreateShortcut "$Menu" "$INSTDIR\NotePilot.exe" "" "$INSTDIR\NotePilot.ico" 0 SW_SHOWNORMAL "" "Syllo PDF library"
+  IfErrors failed
+  CreateShortcut "$DesktopLink" "$INSTDIR\NotePilot.exe" "" "$INSTDIR\NotePilot.ico" 0 SW_SHOWNORMAL "" "Syllo PDF library"
+  !ifndef VERIFY
+    WriteRegStr HKCU "${KEY}" "DisplayName" "Syllo"
     WriteRegStr HKCU "${KEY}" "DisplayVersion" "2.9.0"
     WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\NotePilot.ico"
     WriteRegStr HKCU "${KEY}" "URLInfoAbout" "${URL}"
@@ -117,7 +124,7 @@ Section "NotePilot"
   !endif
   Goto done
   failed:
-    Abort "Could not create the NotePilot shortcut."
+    Abort "Could not create the Syllo shortcut."
   done:
 SectionEnd
 

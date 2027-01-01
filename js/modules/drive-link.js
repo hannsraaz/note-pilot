@@ -1,4 +1,4 @@
-// Reference existing public PDFs without granting NotePilot ownership.
+// Reference existing public PDFs without granting Syllo ownership.
 export function driveId(value) {
   try {
     const url = new URL(value);

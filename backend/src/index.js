@@ -1,5 +1,5 @@
 /**
- * NotePilot Cloudflare Worker Backend API
+ * Syllo Cloudflare Worker Backend API
  * Securely proxies Firebase Auth, Firestore, and client configuration.
  * All API keys remain isolated in Cloudflare secrets and are never sent to the client.
  */
@@ -77,7 +77,7 @@ export default {
       return jsonResponse(
         {
           status: "ok",
-          service: "NotePilot API Gateway",
+          service: "Syllo API Gateway",
           timestamp: new Date().toISOString()
         },
         200,
@@ -89,7 +89,7 @@ export default {
     if (path === "/api/config" && method === "GET") {
       return jsonResponse(
         {
-          appName: env.APP_NAME || "NotePilot",
+          appName: env.APP_NAME || "Syllo",
           supportEmail: env.SUPPORT_EMAIL || "support@example.com",
           defaultTheme: env.DEFAULT_THEME || "dark",
           googleAuthClientId: env.GOOGLE_AUTH_CLIENT_ID || "",

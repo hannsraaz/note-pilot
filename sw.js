@@ -9,7 +9,7 @@ self.addEventListener("fetch", event => {
   event.respondWith(fetch(request).catch(() => new Response(`<!doctype html>
     <html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Offline | NotePilot</title>
+    <title>Offline | Syllo</title>
     <style>
       @font-face { font-family: Poppins; src: url("./assets/fonts/Poppins-Regular.ttf"); font-display: swap; }
       :root { color-scheme: light dark; font: 17px/1.5 Poppins, system-ui, sans-serif; }
@@ -19,7 +19,7 @@ self.addEventListener("fetch", event => {
       a { display: inline-block; padding: .7rem 1.3rem; border-radius: 2rem;
           background: #0088FF; color: #000; text-decoration: none; }
     </style></head>
-    <body><main><strong>NotePilot</strong><h1>You're offline</h1>
+    <body><main><strong>Syllo</strong><h1>You're offline</h1>
       <p>Reconnect to the internet to open the library and your notes.</p>
       <a href="">Try again</a>
     </main></body></html>`, {

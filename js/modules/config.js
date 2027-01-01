@@ -12,7 +12,7 @@ export const config = {
     clientId: rawConfig.googleDrive?.clientId || ""
   },
   app: {
-    name: rawConfig.app?.name || "NotePilot",
+    name: rawConfig.app?.name || "Syllo",
     supportEmail: rawConfig.app?.supportEmail || "support@example.com",
     defaultTheme: rawConfig.app?.defaultTheme || "dark"
   }

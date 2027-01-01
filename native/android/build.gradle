@@ -9,7 +9,7 @@ android {
         applicationId = 'io.github.hannsraaz.notepilot'
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
+        versionCode = 12
         versionName = '1.9.0'
     }
     compileOptions {

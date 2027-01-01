@@ -38,12 +38,12 @@ partial class Pilot {
         approval=current;
         accountBody.Children.Clear();
         accountBody.MaxWidth=470;
-        accountBody.Children.Add(ModalHeader("Continue with Google","Approve this PC in NotePilot for Android."));
+        accountBody.Children.Add(ModalHeader("Continue with Google","Approve this PC in Syllo for Android."));
         var code=new TextBlock{Text="Getting code…",FontSize=29,FontWeight=FontWeights.SemiBold,
             TextAlignment=TextAlignment.Center,Margin=new Thickness(0,18,0,18)};
         code.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
         accountBody.Children.Add(code);
-        accountBody.Children.Add(MutedText("1. Open NotePilot on your Android phone and tap the profile icon.",15));
+        accountBody.Children.Add(MutedText("1. Open Syllo on your Android phone and tap the profile icon.",15));
         accountBody.Children.Add(MutedText("2. Tap “Sign in on Windows” and enter the code above.",15));
         accountBody.Children.Add(MutedText("3. Confirm the code and choose your Google account.",15));
         var status=MutedText("Keep this code private. It expires in 3 minutes.",14);

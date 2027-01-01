@@ -93,9 +93,9 @@ export function initNavigation(user, onLogout) {
   header.innerHTML = `
     <div class="np-topbar-inner">
       <div class="np-topbar-left">
-        <a class="np-logo" href="./index.html" aria-label="NotePilot home">
-          <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-          <span>NotePilot</span>
+        <a class="np-logo" href="./index.html" aria-label="Syllo home">
+          <img class="np-logo-icon" src="./assets/app-192.png" width="24" height="24" alt="">
+          <span>Syllo</span>
         </a>
         <nav class="np-nav" aria-label="Main">
           ${links("np-nav-link")}
@@ -104,7 +104,7 @@ export function initNavigation(user, onLogout) {
       </div>
       <div class="np-topbar-right">
         <button type="button" class="branch-switch" aria-haspopup="dialog" aria-controls="branchPicker" data-branch-switch></button>
-        <a class="np-icon-btn mobile-download" href="./download.html" aria-label="Download NotePilot">
+        <a class="np-icon-btn mobile-download" href="./download.html" aria-label="Download Syllo">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
           </svg>
@@ -142,9 +142,9 @@ export function initNavigation(user, onLogout) {
   </dialog>
   <dialog class="np-mobile-drawer glass" data-refract id="mobileDrawer" aria-label="Navigation">
     <div class="np-mobile-drawer-header">
-      <a class="np-logo" href="./index.html" aria-label="NotePilot home">
-        <svg class="np-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-        <span>NotePilot</span>
+      <a class="np-logo" href="./index.html" aria-label="Syllo home">
+        <img class="np-logo-icon" src="./assets/app-192.png" width="24" height="24" alt="">
+        <span>Syllo</span>
       </a>
       <button class="np-icon-btn" type="button" id="mobileDrawerClose" aria-label="Close menu">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>

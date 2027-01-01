@@ -215,7 +215,7 @@ public class Account extends Screen {
         LinearLayout card = stack(true);
         readingSurface(card, 22);
         card.setPadding(dp(16), dp(16), dp(16), dp(18));
-        add(card, heading(signup ? "Create your account" : "Sign in to NotePilot", 22), 0);
+        add(card, heading(signup ? "Create your account" : "Sign in to Syllo", 22), 0);
         TextView sub = text(signup ? "Bookmark notes across devices and publish your PDFs." : "Access your dashboard, bookmarks, and uploads.", 14, false);
         sub.setTextColor(muted);
         sub.setPadding(0, dp(4), 0, dp(10));
@@ -492,7 +492,7 @@ public class Account extends Screen {
     }
 
     void confirmDelete(JSONObject n) {
-        confirm("Delete note","Delete \"" + n.optString("title") + "\" from NotePilot?\n\n"+("cloudflare-do".equals(n.optString("storageProvider"))?"The uploaded PDF will also be deleted.":"The original file will remain in Google Drive."),
+        confirm("Delete note","Delete \"" + n.optString("title") + "\" from Syllo?\n\n"+("cloudflare-do".equals(n.optString("storageProvider"))?"The uploaded PDF will also be deleted.":"The original file will remain in Google Drive."),
                 "Delete", () -> worker.execute(() -> {
                     try {
                         api(this, "DELETE", "/api/notes/" + URLEncoder.encode(n.optString("id"), "UTF-8"), null, true);

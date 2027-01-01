@@ -1,5 +1,5 @@
 /**
- * NotePilot Notes Data Module
+ * Syllo Notes Data Module
  * Interacts with the backend REST endpoints.
  * Never connects directly to third-party APIs with secret keys.
  */

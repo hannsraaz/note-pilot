@@ -78,6 +78,7 @@ partial class Pilot {
         window.FontFamily=new System.Windows.Media.FontFamily(
             new Uri(AppDomain.CurrentDomain.BaseDirectory), "./fonts/#Poppins, Segoe UI");
         window.Icon=Picture("logo");
+        UI<Image>("BrandIcon").Source=window.Icon;
         list=UI<Canvas>("Notes"); saved=UI<CheckBox>("Saved"); search=UI<TextBox>("Search");
         semester=UI<ComboBox>("Semester"); subject=UI<ComboBox>("Subject");
         branch=Load("branch.json","All branches");
@@ -207,7 +208,7 @@ partial class Pilot {
         try{
             string file=await Fetch(n);
             if(export){
-                var dlg=new Microsoft.Win32.SaveFileDialog {Filter="PDF files|*.pdf",FileName="NotePilot.pdf"};
+                var dlg=new Microsoft.Win32.SaveFileDialog {Filter="PDF files|*.pdf",FileName="Syllo.pdf"};
                 if(dlg.ShowDialog(window)==true){
                     if(!dlg.FileName.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase))throw new IOException();
                     File.Copy(file,dlg.FileName,true);

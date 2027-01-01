@@ -1,5 +1,5 @@
 /**
- * NotePilot Authentication Module
+ * Syllo Authentication Module
  * Communicates with the Cloudflare Worker backend.
  * Never stores or exposes Firebase API keys in the browser.
  */

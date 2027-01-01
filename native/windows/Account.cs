@@ -93,7 +93,7 @@ partial class Pilot {
     void UpdateAccountBadge(){
         var btn=Btn("Account");
         if(btn==null)return;
-        btn.ToolTip=session!=null && session.user!=null?("Account · "+(session.user.displayName??session.user.email)):"Sign in to NotePilot";
+        btn.ToolTip=session!=null && session.user!=null?("Account · "+(session.user.displayName??session.user.email)):"Sign in to Syllo";
     }
 
     static string ExtractDriveId(string input){
@@ -355,7 +355,7 @@ partial class Pilot {
         accountBody.MinWidth=400;
         accountBody.MaxWidth=440;
         accountBody.Children.Add(ModalHeader(
-            isSignup?"Create your account":"Sign in to NotePilot",
+            isSignup?"Create your account":"Sign in to Syllo",
             isSignup?"Bookmark notes across devices and publish your PDFs.":"Access your dashboard, bookmarks, and uploads."
         ));
 

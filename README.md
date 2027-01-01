@@ -1,8 +1,8 @@
-# NotePilot
+# Syllo
 
-[Open NotePilot](https://hannsraaz.github.io/note-pilot/) · [Deployment guide](DEPLOYMENT.md)
+[Open Syllo](https://hannsraaz.github.io/note-pilot/) · [Deployment guide](DEPLOYMENT.md)
 
-NotePilot is a college PDF library. Students can browse eight semesters, find notes by subject, and share their own study materials. The library covers Information Technology, Computer Science & Engineering, Mechanical Engineering, and Electronics and Communication Engineering.
+Syllo is a college PDF library. Students can browse eight semesters, find notes by subject, and share their own study materials. The library covers Information Technology, Computer Science & Engineering, Mechanical Engineering, and Electronics and Communication Engineering.
 
 ## Find and share notes
 
@@ -13,10 +13,10 @@ NotePilot is a college PDF library. Students can browse eight semesters, find no
 
 Each PDF can be up to **25 MB**. Website uploads go to Google Drive, where **anyone with the link can view the file**. Only upload material you have permission to share.
 
-## Install NotePilot
+## Install Syllo
 
-- **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Android.apk?v=1.9.0-r3) and open it to install the native app with a built-in PDF reader.
-- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe?v=2.9.0-r3) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
+- **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Android.apk?v=1.9.0-syllo) and open it to install the native app with a built-in PDF reader.
+- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe?v=2.9.0-syllo) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
 
 Android 1.9.0 and Windows 2.9.0 support email and Google sign-in, synced bookmarks, offline reading and direct PDF uploads. For Google sign-in on Windows, enter the one-time code in the Android app under **Sign in on Windows**. [See the sign-in instructions](native/README.md#continue-with-google).
 

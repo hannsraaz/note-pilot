@@ -1,5 +1,5 @@
 /**
- * NotePilot Central API Client
+ * Syllo Central API Client
  * Connects frontend to the secure Cloudflare Worker backend.
  */
 

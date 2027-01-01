@@ -340,7 +340,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 }
 @media (max-width: 355px) {
   .np-topbar .np-logo { font-size: .875rem; }
-  .np-topbar .np-logo-icon { width: 18px; }
+  .np-topbar .np-logo-icon { width: 22px; height: 22px; }
   .np-topbar-inner { padding-left: 10px; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

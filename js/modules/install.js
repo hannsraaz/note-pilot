@@ -5,6 +5,6 @@ export function initInstall() {
   }
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
   navigator.serviceWorker.register("./sw.js").catch(error => {
-    console.warn("NotePilot offline screen unavailable", error);
+    console.warn("Syllo offline screen unavailable", error);
   });
 }

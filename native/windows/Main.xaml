@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:g="clr-namespace:NotePilot;assembly=NotePilot"
- Title="NotePilot" Width="1280" Height="860" MinWidth="830" MinHeight="540" WindowStartupLocation="CenterScreen" UseLayoutRounding="True" FontSize="15" Foreground="{DynamicResource Ink}" Background="{DynamicResource Canvas}">
+ Title="Syllo" Width="1280" Height="860" MinWidth="830" MinHeight="540" WindowStartupLocation="CenterScreen" UseLayoutRounding="True" FontSize="15" Foreground="{DynamicResource Ink}" Background="{DynamicResource Canvas}">
  <Window.Resources>
   <SolidColorBrush x:Key="Ink" Color="#000000"/>
   <SolidColorBrush x:Key="Accent" Color="#0088FF"/>
@@ -94,7 +94,7 @@
    <StackPanel Margin="46,108,44,48" MaxWidth="1200">
     <Button Name="BackHome" Content="‹  Back to home" HorizontalAlignment="Left" Visibility="Collapsed"/>
     <StackPanel Name="HomePage" Margin="0,28,0,0">
-    <TextBlock FontSize="52" LineHeight="62" LineStackingStrategy="BlockLineHeight" FontWeight="Bold" Foreground="{DynamicResource Ink}" Text="NotePilot&#10;PDF library"/>
+    <TextBlock FontSize="52" LineHeight="62" LineStackingStrategy="BlockLineHeight" FontWeight="Bold" Foreground="{DynamicResource Ink}" Text="Syllo&#10;PDF library"/>
     <TextBlock Foreground="{DynamicResource Muted}" FontSize="17" LineHeight="26" Margin="0,16,0,24" Text="Find college notes by subject across eight semesters,&#10;or share your own PDF."/>
     <StackPanel Orientation="Horizontal">
      <Button Name="Upload" Content="Upload notes" Height="48" Width="128" ToolTip="Upload notes"/>
@@ -169,8 +169,8 @@
    <DockPanel LastChildFill="False">
     <Button Name="Home" Style="{StaticResource Link}" Foreground="{DynamicResource Ink}">
      <StackPanel Orientation="Horizontal">
-      <Path Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeLineJoin="Round" Data="M1,6 L12,1 23,6 12,11 Z M1,11 L12,16 23,11 M1,16 L12,21 23,16"/>
-      <TextBlock FontSize="17" FontWeight="Bold" Margin="8,0,12,0" Text="NotePilot"/>
+      <Image Name="BrandIcon" Width="26" Height="26"/>
+      <TextBlock FontSize="17" FontWeight="Bold" Margin="8,0,12,0" Text="Syllo"/>
      </StackPanel>
     </Button>
     <Button Name="Semesters" Style="{StaticResource Link}" Content="Semesters"/>

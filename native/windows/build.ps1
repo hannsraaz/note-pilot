@@ -14,7 +14,7 @@ try {
     & $NSIS /V2 installer.nsi
     if($LASTEXITCODE){throw "Installer build failed"}
     $info = (Get-Item NotePilot-Setup.exe).VersionInfo
-    if ($info.ProductName -cne "NotePilot" -or $info.ProductVersion -cne "2.9.0.0") {
+    if ($info.ProductName -cne "Syllo" -or $info.ProductVersion -cne "2.9.0.0") {
         throw "Unexpected installer metadata"
     }
     Copy-Item NotePilot-Setup.exe "$dest\NotePilot-Windows-Setup.exe"

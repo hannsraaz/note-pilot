@@ -40,7 +40,7 @@ function showAuthTab(tab) {
     button.classList.toggle("is-active", button.dataset.authTab === tab);
   });
 
-  heading.textContent = isLogin ? "Sign in to NotePilot" : "Create your account";
+  heading.textContent = isLogin ? "Sign in to Syllo" : "Create your account";
   subheading.textContent = isLogin
     ? "Access your bookmarks and PDF uploads."
     : "Bookmark notes and share your PDFs.";

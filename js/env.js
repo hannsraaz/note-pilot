@@ -1,5 +1,5 @@
 /**
- * NotePilot Frontend Configuration
+ * Syllo Frontend Configuration
  * SECURE ARCHITECTURE:
  * Never put secret keys (client_secret, Firebase private keys, passwords) in this file.
  * All secrets belong strictly in the Cloudflare Worker backend environment (wrangler secret put).
@@ -21,7 +21,7 @@ window.APP_CONFIG = {
   },
 
   app: {
-    name: "NotePilot",
+    name: "Syllo",
     supportEmail: "support@example.com",
     defaultTheme: "light"
   }

@@ -378,7 +378,7 @@ public class MainActivity extends Screen {
     }
     void menu(){
         String[] options={"Semesters","Library","Upload","Change branch · "+branch,"Saved notes","Refresh",solid?"Use Liquid Glass":"Reduce transparency"};
-        choose("NotePilot",options,new String[]{"terms","library","upload","branch","bookmark","refresh","glass"},null,item->{
+        choose("Syllo",options,new String[]{"terms","library","upload","branch","bookmark","refresh","glass"},null,item->{
             if(item.equals(options[0]))navigate(Page.SEMESTERS);
             if(item.equals(options[1]))navigate(Page.LIBRARY);
             if(item.equals(options[2]))openAccount("upload");
@@ -396,7 +396,7 @@ public class MainActivity extends Screen {
         bar.setPadding(dp(8),dp(6),dp(6),dp(6));
         LinearLayout brand=stack(false);
         brand.addView(new Symbol(this,"logo"),dp(24),dp(28));
-        TextView name=heading("NotePilot",16);name.setSingleLine(true);name.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,2);
+        TextView name=heading("Syllo",16);name.setSingleLine(true);name.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,2);
         add(brand,name,1);brand.setOnClickListener(v->navigate(Page.HOME));add(bar,brand,1);
         bar.addView(icon("search",v->{navigate(Page.LIBRARY);search.post(()->{search.requestFocus();getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search,0);});}),dp(44),dp(44));
         View theme=icon("theme",this::switchTheme);
@@ -424,7 +424,7 @@ public class MainActivity extends Screen {
         LinearLayout hero=homePage=stack(true);
         hero.setPadding(dp(5),dp(25+BAR_SPACE),dp(5),dp(3));
         branchLabel=text("",14,true);branchLabel.setTextColor(linkColor);add(hero,branchLabel,0);
-        TextView title=heading("NotePilot\nPDF library",32);title.setLineSpacing(0,1.02f);add(hero,title,0);
+        TextView title=heading("Syllo\nPDF library",32);title.setLineSpacing(0,1.02f);add(hero,title,0);
         TextView intro=text("Find college notes by subject across eight semesters, or share your own PDF.",15,false);
         intro.setTextColor(muted);intro.setLineSpacing(dp(4),1);intro.setPadding(0,dp(10),0,dp(16));add(hero,intro,0);
         LinearLayout actions=stack(false);

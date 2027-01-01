@@ -81,12 +81,12 @@ final class GoogleLogin {
                 screen.runOnUiThread(() -> {
                     if (!active()) return;
                     if (code == null) { pick(client,null,null); return; }
-                    screen.confirm("Approve this PC?","Check that NotePilot on your PC shows "+code.substring(0,5)+" "+code.substring(5)+
+                    screen.confirm("Approve this PC?","Check that Syllo on your PC shows "+code.substring(0,5)+" "+code.substring(5)+
                             ". The Google account you choose will sign in on that PC. Your phone account stays the same.",
                         "Choose account",()->pick(client,code,nonce),()->finish(null));
                 });
             } catch (Exception e) {
-                finish(code==null ? "Unable to reach NotePilot. Check your connection." :
+                finish(code==null ? "Unable to reach Syllo. Check your connection." :
                         "Couldn’t check this code. Check your connection or get a new code on Windows.");
             }
         });
@@ -146,7 +146,7 @@ final class GoogleLogin {
         manager.clearCredentialStateAsync(new ClearCredentialStateRequest(),null,screen::runOnUiThread,
             new CredentialManagerCallback<Void,ClearCredentialException>() {
                 @Override public void onResult(Void ignored) {}
-                @Override public void onError(ClearCredentialException error) { /* NotePilot session already removed. */ }
+                @Override public void onError(ClearCredentialException error) { /* Syllo session already removed. */ }
             });
     }
     void close() { cancellation.cancel(); }

@@ -1,5 +1,5 @@
 /**
- * NotePilot Frontend Configuration Template
+ * Syllo Frontend Configuration Template
  * Copy this file to js/env.js to customize your frontend endpoints.
  * Never commit real API keys or secrets here.
  */
@@ -13,7 +13,7 @@ window.APP_CONFIG = {
   },
 
   app: {
-    name: "NotePilot",
+    name: "Syllo",
     supportEmail: "support@example.com",
     defaultTheme: "light"
   }

@@ -159,7 +159,7 @@ export async function uploadPdfToStorage(file, user, { onProgress } = {}) {
 
     const metadata = {
       name: file.name,
-      description: "Uploaded via NotePilot sharing platform",
+      description: "Uploaded via Syllo sharing platform",
       mimeType: "application/pdf"
     };
 
@@ -210,7 +210,7 @@ export async function uploadPdfToStorage(file, user, { onProgress } = {}) {
     throw err;
   }
 
-  // 4. Return links for NotePilot (supporting Drive file fallbacks)
+  // 4. Return links for Syllo (supporting Drive file fallbacks)
   const fileUrl = `https://drive.google.com/file/d/${fileId}/view?usp=drivesdk`;
   const downloadUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
   const previewUrl = `https://drive.google.com/file/d/${fileId}/preview`;

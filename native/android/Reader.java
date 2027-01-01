@@ -58,7 +58,7 @@ public class Reader extends Screen {
         TextView title=text(getIntent().getStringExtra("title"),15,true);
         title.setMaxLines(2);add(header,title,1);
         export=button("Export",true,v->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(Intent.EXTRA_TITLE,"NotePilot.pdf"),1));
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(Intent.EXTRA_TITLE,"Syllo.pdf"),1));
         add(header,export,0);
         scroll=new ScrollView(this);pan=new HorizontalScrollView(this);image=new ImageView(this);
         pan.addView(image);scroll.addView(pan);add(root,scroll,1);

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "NotePilot",
-  "short_name": "NotePilot",
+  "name": "Syllo",
+  "short_name": "Syllo",
   "description": "Browse college notes by semester and subject, save PDFs and share your own study materials.",
   "start_url": "./",
   "scope": "./",
