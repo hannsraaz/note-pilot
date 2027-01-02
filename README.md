@@ -1,6 +1,6 @@
 # Syllo
 
-[Open Syllo](https://hannsraaz.github.io/note-pilot/) · [Deployment guide](DEPLOYMENT.md)
+[Open Syllo](https://hannsraaz.github.io/Syllo/) · [Deployment guide](DEPLOYMENT.md)
 
 Syllo is a college PDF library. Students can browse eight semesters, find notes by subject, and share their own study materials. The library covers Information Technology, Computer Science & Engineering, Mechanical Engineering, and Electronics and Communication Engineering.
 
@@ -15,8 +15,8 @@ Each PDF can be up to **25 MB**. Website uploads go to Google Drive, where **any
 
 ## Install Syllo
 
-- **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Android.apk?v=1.9.0-952ffdd33aa8) and open it to install the native app with a built-in PDF reader.
-- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/note-pilot/downloads/NotePilot-Setup.exe?v=2.9.0-022cba807039) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
+- **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/Syllo/downloads/NotePilot-Android.apk?v=1.9.0-952ffdd33aa8) and open it to install the native app with a built-in PDF reader.
+- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/Syllo/downloads/NotePilot-Setup.exe?v=2.9.0-022cba807039) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
 
 Android 1.9.0 and Windows 2.9.0 support email and Google sign-in, synced bookmarks, offline reading and direct PDF uploads. For Google sign-in on Windows, enter the one-time code in the Android app under **Sign in on Windows**. [See the sign-in instructions](native/README.md#continue-with-google).
 
@@ -56,7 +56,7 @@ Run the automated tests from the repository root with Node.js 24.
 node --test backend/test/*.test.js
 ```
 
-For a browser check, try the semester and category filters at phone width, then switch between light and dark mode. Clear Liquid Glass is the default. Open [system transparency mode](https://hannsraaz.github.io/note-pilot/?glass=auto) to follow your device preference for the current tab, or [restore clear glass](https://hannsraaz.github.io/note-pilot/?glass=clear).
+For a browser check, try the semester and category filters at phone width, then switch between light and dark mode. Clear Liquid Glass is the default. Open [system transparency mode](https://hannsraaz.github.io/Syllo/?glass=auto) to follow your device preference for the current tab, or [restore clear glass](https://hannsraaz.github.io/Syllo/?glass=clear).
 
 - **Website** — Pushing to `main` runs the [GitHub Pages workflow](.github/workflows/deploy.yml). It stages the static files and versions JavaScript and CSS URLs with the commit SHA.
 - **API** — The Worker deploys separately. Review [`backend/wrangler.toml`](backend/wrangler.toml), configure the production secrets, and run `npm run deploy` from `backend/` using an authorized Cloudflare account.
