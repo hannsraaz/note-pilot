@@ -114,7 +114,7 @@ export async function fetchRelatedNotes(note, limitCount = 3) {
 
 // Each new search owns its cursor and visible IDs. A slow previous response
 // must never append to the new search or re-enable its button.
-export function createNotePager(button, render, renderHomeSummary) {
+export function createNotePager(button, render) {
   const status = button.previousElementSibling;
   let current;
 
@@ -153,11 +153,7 @@ export function createNotePager(button, render, renderHomeSummary) {
           downloads: result.reduce((sum, n) => sum + Number(n.downloadCount || 0), 0),
           likes: result.reduce((sum, n) => sum + Number(n.likeCount || 0), 0)
         };
-        if (renderHomeSummary) page.trending = await fetchTrendingNotes(5);
       }
-      if (renderHomeSummary && (state.filters.branch || "") !== getBranch()) return;
-      // The landing summary is independent of an in-flight search.
-      if (page.stats && renderHomeSummary) renderHomeSummary(page);
       if (state !== current) return;
       const merged = new Map(state.notes);
       for (const note of page.notes) {
@@ -171,10 +167,7 @@ export function createNotePager(button, render, renderHomeSummary) {
       button.hidden = state.finished;
       button.textContent = "Load More";
       showCount(state);
-    } catch (error) {
-      if (state.filters.summary && !state.cursor && renderHomeSummary && (state.filters.branch || "") === getBranch()) {
-        renderHomeSummary({ error });
-      }
+    } catch {
       if (state !== current) return;
       status.textContent = "Could not load notes. Try again.";
       button.hidden = false;
@@ -186,12 +179,10 @@ export function createNotePager(button, render, renderHomeSummary) {
   }
 
   button.addEventListener("click", () => load(current));
-  function start(path, filters = {}, { requiresAuth = false, summaryOnly = false } = {}) {
+  function start(path, filters = {}, { requiresAuth = false } = {}) {
     const state = { path, filters, requiresAuth, notes: new Map(), removed: new Set() };
-    if (!summaryOnly) {
-      current = state;
-      button.hidden = true;
-    }
+    current = state;
+    button.hidden = true;
     return load(state);
   }
   start.reset = () => {
@@ -239,33 +230,12 @@ export function setInteraction(noteId, key, value) {
   });
 }
 
-export async function toggleLikeNote(noteId, userId) {
-  const result = await apiRequest(`/api/notes/${noteId}/like`, {
-    method: "POST",
-    requiresAuth: true
-  });
-  return Boolean(result.liked);
-}
-
-export async function toggleSavedNote(noteId, userId) {
-  const result = await apiRequest(`/api/notes/${noteId}/save`, {
-    method: "POST",
-    requiresAuth: true
-  });
-  return Boolean(result.saved);
-}
-
 export async function recordNoteDownload(noteId) {
   try {
     await apiRequest(`/api/notes/${noteId}/download`, { method: "POST" });
   } catch {
     // Non-critical metric increment
   }
-}
-
-export async function fetchComments(noteId) {
-  if (!noteId) return [];
-  return await apiRequest(`/api/notes/${noteId}/comments`);
 }
 
 export function createCommentPager(noteId, render) {

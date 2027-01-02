@@ -217,20 +217,25 @@ test('a lost Drive response is reported separately from note deletion', async t 
   assert.match(await remove(), /Could not confirm PDF removal/);
 });
 
-for (const [field, collection, toggle] of [
-  ['liked', 'likedNotes', 'toggleLikeNote'], ['saved', 'savedNotes', 'toggleSavedNote']
+for (const [field, collection, action] of [
+  ['liked', 'likedNotes', 'like'], ['saved', 'savedNotes', 'save']
 ]) {
-  test(field + ' toggles on and off for the signed-in user', async t => {
-    const path = 'users/student/' + collection + '/n';
-    const { api, notes, responses } = await setup(t,
-      lookup, readNote, ['GET ' + path, {}, 404], counter,
-      lookup, readNote, ['GET ' + path, {updateTime:'v1'}], counter);
-    api.setStoredSession('id');
-    for (const state of [true, false]) {
-      assert.equal(await notes[toggle]('n', 'student'), state);
-      assert.equal((await responses.at(-1).json())[field], state);
-    }
-  });
+  for (const legacy of [false, true]) {
+    test(field + (legacy ? ' legacy toggle' : ' explicit state') + ' turns on and off', async t => {
+      const path = 'users/student/' + collection + '/n';
+      const { api, notes, responses } = await setup(t,
+        lookup, readNote, ['GET ' + path, {}, 404], counter,
+        lookup, readNote, ['GET ' + path, {updateTime:'v1'}], counter);
+      api.setStoredSession('id');
+      for (const state of [true, false]) {
+        const result = legacy
+          ? await api.apiRequest('/api/notes/n/' + action, { method: 'POST', requiresAuth: true })
+          : await notes.setInteraction('n', field, state);
+        assert.equal(result[field], state);
+        assert.equal((await responses.at(-1).json())[field], state);
+      }
+    });
+  }
 }
 
 test('comment author can post, read and delete a comment', async t => {
@@ -245,7 +250,7 @@ test('comment author can post, read and delete a comment', async t => {
   await notes.addCommentToNote('n', 'Thanks', 'fixture-comment-01');
   assert.equal((await requests[3].json()).writes[0].update.fields.text.stringValue, 'Thanks');
   assert.equal(responses[0].status, 201);
-  const comments = await notes.fetchComments('n');
+  const comments = await api.apiRequest('/api/notes/n/comments');
   assert.deepEqual(comments.map(c => c.text), ['Thanks']);
   await notes.deleteCommentFromNote('n', comments[0].id);
   assert.equal((await responses.at(-1).json()).success, true);
