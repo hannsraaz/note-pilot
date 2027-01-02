@@ -17,6 +17,12 @@ try {
     if ($info.ProductName -cne "Syllo" -or $info.ProductVersion -cne "2.9.0.0") {
         throw "Unexpected installer metadata"
     }
+    $appInfo = (Get-Item NotePilot.exe).VersionInfo
+    if ($appInfo.ProductName -cne $info.ProductName -or
+        $appInfo.FileVersion -cne $info.FileVersion -or
+        $appInfo.ProductVersion -cne $info.FileVersion) {
+        throw "App and installer versions differ. Check the assembly attributes in App.cs and installer.nsi."
+    }
     Copy-Item NotePilot-Setup.exe "$dest\NotePilot-Windows-Setup.exe"
     if($Verify){
         & $NSIS /V2 /DVERIFY installer.nsi

@@ -12,6 +12,12 @@ using System.Windows.Media.Imaging;
 using System.Web.Script.Serialization;
 using System.Text.RegularExpressions;
 
+[assembly: AssemblyTitle("Syllo")]
+[assembly: AssemblyProduct("Syllo")]
+[assembly: AssemblyVersion("2.9.0.0")]
+[assembly: AssemblyFileVersion("2.9.0")]
+[assembly: AssemblyInformationalVersion("2.9.0")]
+
 public class Note {
     public string id {get;set;}
     public int bookmarkCount {get;set;}

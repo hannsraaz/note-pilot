@@ -16,7 +16,7 @@ Each PDF can be up to **25 MB**. Website uploads go to Google Drive, where **any
 ## Install Syllo
 
 - **Android 8.0+** — [Download the signed APK](https://hannsraaz.github.io/Syllo/downloads/NotePilot-Android.apk?v=1.9.0-952ffdd33aa8) and open it to install the native app with a built-in PDF reader.
-- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/Syllo/downloads/NotePilot-Setup.exe?v=2.9.0-48719a610d98) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
+- **Windows** — [Download the desktop installer](https://hannsraaz.github.io/Syllo/downloads/NotePilot-Setup.exe?v=2.9.0-37e136c07ffc) and run it to replace the previous browser shortcuts. Windows may show a warning because the installer is unsigned.
 
 Android 1.9.0 and Windows 2.9.0 support email and Google sign-in, synced bookmarks, offline reading and direct PDF uploads. For Google sign-in on Windows, enter the one-time code in the Android app under **Sign in on Windows**. [See the sign-in instructions](native/README.md#continue-with-google).
 
