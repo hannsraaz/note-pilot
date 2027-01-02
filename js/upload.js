@@ -219,7 +219,7 @@ form?.addEventListener("submit", async (event) => {
         });
       }
       if (files.length === 1) updateProgress(92);
-      const id = await createNoteRecord({ ...details, title }, item.uploadMeta, activeUser);
+      const id = await createNoteRecord({ ...details, title }, item.uploadMeta);
       completed++;
       item.title.disabled = true;
       updateProgress(Math.floor(completed * 100 / files.length));

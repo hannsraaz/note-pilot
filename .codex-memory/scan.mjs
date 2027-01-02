@@ -59,7 +59,7 @@ function scan(file, source) {
   }
   const calls = [];
   fullAncestor(ast, (n, state, stack) => {
-    const parent = stack.at(-2), line = n.loc.start.line;
+    const line = n.loc.start.line;
     const top = stack.length <= 3;
     let name, kind;
     if (n.type === "FunctionDeclaration" || n.type === "ClassDeclaration") {

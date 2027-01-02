@@ -262,7 +262,7 @@ commentForm?.addEventListener("submit", async (event) => {
   discussion.prepend({ id:requestId, pending:true, text, userName:activeUser.displayName,
     createdAt:new Date().toISOString() });
   try {
-    const comment = await addCommentToNote(noteId, activeUser, text, requestId);
+    const comment = await addCommentToNote(noteId, text, requestId);
     if (comment.id !== requestId) discussion.discard(requestId);
     discussion.prepend(comment);
   } catch (error) {
@@ -279,7 +279,7 @@ commentsList?.addEventListener("click", async event => {
   const row = button.closest("article");
   row.style.display = "none";
   try {
-    await deleteCommentFromNote(noteId, button.dataset.commentId, activeUser.uid);
+    await deleteCommentFromNote(noteId, button.dataset.commentId);
     discussion.remove(button.dataset.commentId);
   } catch (error) {
     row.style.removeProperty("display");

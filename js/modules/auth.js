@@ -9,7 +9,6 @@ import { config, loadRemoteConfig } from "./config.js";
 
 let currentUser = getStoredUser();
 const authListeners = new Set();
-let authInitialized = false;
 
 function notifyAuthListeners(user) {
   currentUser = user;

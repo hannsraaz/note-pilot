@@ -104,7 +104,7 @@ test('creating a note preserves Drive metadata and returns a usable note ID', as
     ['POST notes', async request => ({ name: 'notes/n', ...await request.json() })]);
   api.setStoredSession('id');
   const id = await notes.createNoteRecord({ title: 'Math', tags: 'exam' },
-    { ...links, storageProvider: 'google-drive', storagePath: 'example' }, { uid: 'student' });
+    { ...links, storageProvider: 'google-drive', storagePath: 'example' });
   assert.equal(id, 'n');
   assert.equal(requests[1].headers.get('Authorization'), 'Bearer id');
   assert.equal(responses[0].status, 201);
@@ -126,7 +126,7 @@ test('non-owner note deletion is rejected before any writes', async t => {
   t.mock.method(console, 'error', () => {}); // Expected Worker rejection.
   const { api, notes } = await setup(t, ['POST accounts:lookup', { users: [{ localId: 'other' }] }], readNote);
   api.setStoredSession('other-id');
-  await assert.rejects(notes.deleteNoteRecord('n', 'other'), error => error.status >= 400);
+  await assert.rejects(notes.deleteNoteRecord('n'), error => error.status >= 400);
 });
 
 const published = { id: 'n', storagePath: 'pdf-n', storageProvider: 'google-drive' };
@@ -153,7 +153,7 @@ async function deletionSetup(t, steps, driveAccess = true) {
   });
   const storage = await import('../../js/modules/storage.js');
   if (driveAccess) storage.setGoogleDriveToken('drive-test');
-  return { ...context, remove: (record = published) => storage.deletePublishedNote(record, 'student') };
+  return { ...context, remove: (record = published) => storage.deletePublishedNote(record) };
 }
 
 test('confirmed Firestore deletion precedes the matching Drive DELETE and keeps the success response', async t => {
@@ -242,12 +242,12 @@ test('comment author can post, read and delete a comment', async t => {
     ['GET notes/n/comments', { documents: [comment] }],
     lookup, readNote, readComment, counter);
   api.setStoredSession('id');
-  await notes.addCommentToNote('n', { uid: 'student' }, 'Thanks', 'fixture-comment-01');
+  await notes.addCommentToNote('n', 'Thanks', 'fixture-comment-01');
   assert.equal((await requests[3].json()).writes[0].update.fields.text.stringValue, 'Thanks');
   assert.equal(responses[0].status, 201);
   const comments = await notes.fetchComments('n');
   assert.deepEqual(comments.map(c => c.text), ['Thanks']);
-  await notes.deleteCommentFromNote('n', comments[0].id, 'student');
+  await notes.deleteCommentFromNote('n', comments[0].id);
   assert.equal((await responses.at(-1).json()).success, true);
 });
 

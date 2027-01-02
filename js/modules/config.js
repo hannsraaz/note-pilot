@@ -78,8 +78,3 @@ export function getConfigWarnings() {
 
   return warnings;
 }
-
-export function requireFirebaseConfig() {
-  // Maintained for backward compatibility
-  return true;
-}

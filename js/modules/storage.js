@@ -189,25 +189,21 @@ export async function uploadPdfToStorage(file, user, { onProgress } = {}) {
   });
 
   // 3. Update permissions so anyone with the link can view it
-  try {
-    const permissionResponse = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        role: "reader",
-        type: "anyone"
-      })
-    });
+  const permissionResponse = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      role: "reader",
+      type: "anyone"
+    })
+  });
 
-    if (!permissionResponse.ok) {
-      const errText = await permissionResponse.text();
-      throw new Error("The PDF was uploaded to your Drive, but could not be shared. Check your Drive sharing permissions before trying again.");
-    }
-  } catch (err) {
-    throw err;
+  if (!permissionResponse.ok) {
+    await permissionResponse.text();
+    throw new Error("The PDF was uploaded to your Drive, but could not be shared. Check your Drive sharing permissions before trying again.");
   }
 
   // 4. Return links for Syllo (supporting Drive file fallbacks)
@@ -227,8 +223,8 @@ export async function uploadPdfToStorage(file, user, { onProgress } = {}) {
 }
 
 // A rejected note deletion must never reach the permanent Drive operation.
-export async function deletePublishedNote(note, userId) {
-  await deleteNoteRecord(note.id, userId);
+export async function deletePublishedNote(note) {
+  await deleteNoteRecord(note.id);
   if (note.storageProvider === "google-drive-link") return null;
   return deletePdfFromStorage(note.storagePath, note.storageProvider);
 }

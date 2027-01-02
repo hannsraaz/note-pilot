@@ -23,7 +23,7 @@ export function renderBranchFields(form, selected) {
   }
 }
 
-export async function createNoteRecord(noteInput, uploadMeta, user) {
+export async function createNoteRecord(noteInput, uploadMeta) {
   const result = await apiRequest("/api/notes", {
     method: "POST",
     requiresAuth: true,
@@ -44,7 +44,7 @@ export async function createNoteRecord(noteInput, uploadMeta, user) {
   return result.id;
 }
 
-export async function updateNoteRecord(noteId, payload, userId) {
+export async function updateNoteRecord(noteId, payload) {
   await apiRequest(`/api/notes/${noteId}`, {
     method: "PUT",
     requiresAuth: true,
@@ -60,7 +60,7 @@ export async function updateNoteRecord(noteId, payload, userId) {
   });
 }
 
-export async function deleteNoteRecord(noteId, userId) {
+export async function deleteNoteRecord(noteId) {
   const result = await apiRequest(`/api/notes/${noteId}`, {
     method: "DELETE",
     requiresAuth: true
@@ -70,10 +70,6 @@ export async function deleteNoteRecord(noteId, userId) {
 
 export async function fetchTrendingNotes(limitCount = 6) {
   return await apiRequest(`/api/notes?filter=trending&limit=${limitCount}`);
-}
-
-export async function fetchRecentNotes(limitCount = 6) {
-  return await apiRequest(`/api/notes?filter=recent&limit=${limitCount}`);
 }
 
 export async function fetchLibrarySummary() {
@@ -114,11 +110,6 @@ export async function fetchRelatedNotes(note, limitCount = 3) {
   return allRecent
     .filter((item) => item.id !== note.id && (item.subjectLower === note.subjectLower || item.semester === note.semester))
     .slice(0, limitCount);
-}
-
-export async function fetchUserUploads(userId) {
-  if (!userId) return [];
-  return await apiRequest(`/api/users/${userId}/uploads`);
 }
 
 // Each new search owns its cursor and visible IDs. A slow previous response
@@ -231,13 +222,6 @@ export function createNotePager(button, render, renderHomeSummary) {
     showCount(current);
   };
   return start;
-}
-
-export async function fetchSavedNotes(userId) {
-  if (!userId) return [];
-  return await apiRequest(`/api/users/${userId}/saved`, {
-    requiresAuth: true
-  });
 }
 
 export async function getUserEngagementState(noteId, userId) {
@@ -356,7 +340,7 @@ export function createCommentPager(noteId, render) {
   };
 }
 
-export async function addCommentToNote(noteId, user, text, requestId = crypto.randomUUID()) {
+export async function addCommentToNote(noteId, text, requestId = crypto.randomUUID()) {
   return await apiRequest(`/api/notes/${noteId}/comments`, {
     method: "POST",
     requiresAuth: true,
@@ -364,7 +348,7 @@ export async function addCommentToNote(noteId, user, text, requestId = crypto.ra
   });
 }
 
-export async function deleteCommentFromNote(noteId, commentId, userId) {
+export async function deleteCommentFromNote(noteId, commentId) {
   await apiRequest(`/api/notes/${noteId}/comments/${commentId}`, {
     method: "DELETE",
     requiresAuth: true

@@ -390,10 +390,6 @@ function readNote(doc) {
   return note;
 }
 
-export async function listAllNotes(env) {
-  return (await listNoteDocuments(env)).map(readNote).filter(Boolean);
-}
-
 function notesReadError() {
   return Object.assign(new Error("Could not load notes. Please try again."), { status: 503 });
 }

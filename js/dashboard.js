@@ -133,7 +133,7 @@ qs("#uploadsGrid")?.addEventListener("click", async (event) => {
     try {
       setLoading(true, "Deleting your note...");
 
-      const warning = await deletePublishedNote(note, activeUser.uid);
+      const warning = await deletePublishedNote(note);
       if (warning) {
         showToast(`Note deleted. ${warning} Check the file in Drive.`, "error");
       } else {
@@ -236,8 +236,7 @@ editForm?.addEventListener("submit", async (event) => {
         category: String(formData.get("category") || ""),
         description: String(formData.get("description") || ""),
         tags: parseTags(String(formData.get("tags") || ""))
-      },
-      activeUser.uid
+      }
     );
     closeEditModal();
     await patchNote(String(formData.get("noteId")));

@@ -437,9 +437,9 @@ test('comment pager keeps loaded pages across retry, posting and deleting', asyn
   assert.ok(state.failed);
   fail = false;
   await pager.load();
-  pager.prepend(await addCommentToNote('n', { uid: 'alice' }, 'Thanks'));
+  pager.prepend(await addCommentToNote('n', 'Thanks'));
   assert.deepEqual(visible, ['new', 'a', 'b']);
-  await deleteCommentFromNote('n', 'b', 'alice');
+  await deleteCommentFromNote('n', 'b');
   pager.remove('b');
   assert.deepEqual(visible, ['new', 'a']);
   assert.ok(state.finished);

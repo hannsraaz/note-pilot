@@ -61,21 +61,6 @@ export function getQueryParam(key) {
   return new URLSearchParams(window.location.search).get(key);
 }
 
-export function debounce(callback, wait = 250) {
-  let timeoutId;
-
-  return (...args) => {
-    window.clearTimeout(timeoutId);
-    timeoutId = window.setTimeout(() => callback(...args), wait);
-  };
-}
-
-export function sleep(ms) {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-}
-
 export function summarizeFileSize(size = 0) {
   if (!size) {
     return "Unknown size";
@@ -91,13 +76,6 @@ export function summarizeFileSize(size = 0) {
   }
 
   return `${current.toFixed(current >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
-}
-
-export function slugify(text = "") {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
 }
 
 export function getNoteFileLinks(note = {}) {

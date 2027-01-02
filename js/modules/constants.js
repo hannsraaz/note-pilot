@@ -1,5 +1,3 @@
-export const FIREBASE_SDK_VERSION = "12.13.0";
-
 export const SEMESTERS = [
   "Semester 1",
   "Semester 2",
