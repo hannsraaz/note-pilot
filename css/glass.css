@@ -88,8 +88,7 @@ body[data-page] {
 }
 .np-topbar-inner { height: var(--bar-height); padding: 0 12px 0 24px; }
 .np-topbar-right { gap: 4px; }
-.np-logo, .np-nav-link, .np-topbar .branch-switch, .np-search-trigger,
-.np-view-all, .browse-link, .np-mobile-nav-link, .np-icon-btn, .np-avatar-btn,
+.np-logo, .np-nav-link, .np-topbar .branch-switch, .np-search-trigger, .browse-link, .np-mobile-nav-link, .np-icon-btn, .np-avatar-btn,
 .icon-button, .button, .np-btn, .segments button, .tab-button, #subjectChoices button {
   min-height: 44px;
   min-width: 44px;
@@ -129,7 +128,7 @@ body[data-page] {
   border-radius: 50%;
   background: var(--link);
 }
-.np-mobile-nav-link, .np-view-all, .browse-link { display: inline-flex; align-items: center; }
+.np-mobile-nav-link, .browse-link { display: inline-flex; align-items: center; }
 #branchPicker [data-branch], .np-mobile-nav-link { border: none; border-radius: 16px; }
 .modal-backdrop { z-index: 200; }
 .modal-card, .segments, .auth-tabs, .np-search-bar-inline { position: relative; }
@@ -219,7 +218,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
 .button-primary, .np-btn-primary {
   box-shadow: inset 0 1px var(--glint), 0 3px 10px #314a7326;
 }
-.np-view-all, .text-link, .browse-link, #chooseFile, .note-page summary { color: var(--link); }
+.browse-link, #chooseFile, .note-page summary { color: var(--link); }
 .np-section { scroll-margin-top: 96px; }
 .np-section-header { align-items: center; }
 /* Panels share the toolbar rim, with a clearer tint over the illustration. */
@@ -375,7 +374,7 @@ h1, h2, .np-section h2, .workspace h2 { color: var(--primary); letter-spacing: -
   box-shadow: inset 0 2px 3px var(--glint), inset 0 -3px 6px var(--line),
     inset 1px 0 1px var(--glint), inset -1px 0 1px var(--glint);
 }
-:root[data-theme] :is(.np-hero-sub, .np-section-header, .np-view-all, .lead, #libraryBranch) {
+:root[data-theme] :is(.np-hero-sub, .np-section-header, .lead, #libraryBranch) {
   text-shadow: 0 1px 3px var(--bg), 0 0 10px var(--bg);
 }
 :root[data-theme] :is(h1, h2, .np-logo, .np-hero h1, .glass.panel h2,
